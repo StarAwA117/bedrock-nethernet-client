@@ -1,0 +1,71 @@
+# bedrock-nethernet-client
+
+Minecraft Bedrock NetherNet client and relay, built on [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol).
+
+Since 1.26.60 a Bedrock client reaches an "external server" over **NetherNet**: Xbox Live session
+signalling, WebRTC, no RakNet. This package makes that path usable from Node: join a room as a
+client, or serve as a NetherNet server and forward a real game's traffic into a room.
+
+```js
+const { createClient } = require('bedrock-nethernet-client')
+
+const client = createClient({ hostName: 'Steve' })
+client.on('join', () => console.log('joined'))
+```
+
+```js
+const { Relay } = require('bedrock-nethernet-client')
+
+const relay = new Relay({
+  host: '0.0.0.0', port: 19132,              // the game connects here (TCP, HTTP signalling)
+  destination: { hostName: 'Steve' }          // the room it is forwarded into
+})
+relay.listen()
+```
+
+## Install
+
+```bash
+npm install bedrock-nethernet-client
+```
+
+Node 20+. Authentication is online-only; `offline: true` is rejected and Realms are unsupported.
+
+## What you get
+
+- **`createClient(options)`** — a Bedrock client that joins an Xbox Live room. Activity-handle
+  discovery, the session nonce and the PmsgId addressing are handled for you.
+- **`Relay`** — bedrock-protocol's relay with a room-capable upstream. `clientbound` and
+  `serverbound` hooks can read and rewrite packets in both directions; untouched packets are
+  forwarded as their original bytes.
+- **`Client`** — the underlying class, if you want to drive it yourself.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [wiki/Getting-started.md](wiki/Getting-started.md) | install, credentials, first join, first relay |
+| [wiki/Client.md](wiki/Client.md) | every `createClient` option, events, sending packets |
+| [wiki/Relay.md](wiki/Relay.md) | relay topology, packet routing rules, rewriting traffic |
+| [wiki/Protocol.md](wiki/Protocol.md) | how NetherNet works: signalling, identity, nonce, ICE |
+| [wiki/Troubleshooting.md](wiki/Troubleshooting.md) | what each failure looks like and what causes it |
+| [wiki/Using-as-a-dependency.md](wiki/Using-as-a-dependency.md) | consuming the repository directly, `npm link`, layout |
+
+## Examples
+
+```bash
+node examples/client.js   # join a room, print what the server sends
+node examples/relay.js    # listen on 19132 and forward into a room
+```
+
+Both read `HOST_NAME` from the file's top; change it to a room you can join.
+
+## Testing
+
+```bash
+npm test
+```
+
+## Licence
+
+MIT

@@ -1,0 +1,49 @@
+{
+  "name": "bedrock-nethernet-client",
+  "version": "0.3.0",
+  "description": "Minecraft Bedrock NetherNet client and relay: join Xbox Live rooms and forward a game's traffic into them",
+  "author": "StarAwA117 <starawa10001@outlook.com> (https://starawa117.github.io)",
+  "license": "MIT",
+  "homepage": "https://starawa117.github.io",
+  "main": "index.js",
+  "keywords": [
+    "minecraft",
+    "bedrock",
+    "minecraft-bedrock",
+    "nethernet",
+    "xbox-live",
+    "relay",
+    "proxy"
+  ],
+  "scripts": {
+    "test": "node --test 'test/*.test.js'"
+  },
+  "files": [
+    "index.js",
+    "src/",
+    "README.md"
+  ],
+  "dependencies": {
+    "@roamhq/wrtc": "^0.10.0",
+    "bedrock-protocol": "^3.61.0",
+    "debug": "^4.3.1",
+    "json-bigint": "^1.0.0",
+    "minecraft-data": "^3.119.0",
+    "nethernet": "^1.1.2",
+    "prismarine-auth": "^3.1.1",
+    "prismarine-xbox-services": "github:PrismarineJS/prismarine-xbox-services#052a967"
+  },
+  "devDependencies": {
+    "ws": "^8.22.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/StarAwA117/bedrock-nethernet-client.git"
+  },
+  "bugs": {
+    "url": "https://github.com/StarAwA117/bedrock-nethernet-client/issues"
+  }
+}

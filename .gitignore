@@ -1,0 +1,16 @@
+node_modules/
+package-lock.json
+
+# credentials and anything derived from an account must never be committed
+credentials.json
+nethernet-credentials.json
+*_packetReadError.txt
+
+# generated at runtime: the relay's NetherNet identity (TOFU pin material)
+nethernet-identity.pem
+
+# logs and raw captures
+*.log
+captures/
+*.bin
+*.jsonl

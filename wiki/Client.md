@@ -1,0 +1,98 @@
+# Client
+
+`createClient(options)` returns a `NetherNetClient`, which extends bedrock-protocol's `Client`, so
+`write` / `queue` / `on('packet')` / `disconnect()` behave exactly like upstream.
+
+## Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `hostName` | — | Host gamertag. The room is resolved from your activity handles and throws when none matches. **Not `host`** — that is bedrock-protocol's server address and reaches the UDP layer. |
+| `room` | — | A room given directly: `{ sessionName }` (joined, which also issues the session nonce) or `{ nethernetId, pmsgId }` (used as-is, no lookup, generally rejected with `nonce_missing`). |
+| `world` | — | Upstream's own shape (`{ pickSession }`), passed straight through. |
+| `version` | session's protocol | `'1.26.60'` or `'26.60'`; must exist in bedrock-protocol's `Versions` table. |
+| `credentials` | — | Credential file. Reused when it exists, created on the first sign-in; omit to sign in every run. |
+| `authflow` / `onMsaCode` | — | Passed through to bedrock-protocol's online auth. |
+| `autoInitPlayer` | `true` | `false` joins the room but never enters the world: no `set_local_player_as_initialized`, no spawn, no "joined the game". |
+| `sessionNonceTimeoutMs` | `10000` | How long to wait for `custom.nonces[our xuid]`. |
+| `connectTimeout` | `45000` | Outer deadline covering signalling, TURN auth and ICE. |
+| `nethernet.networkId` | from `worldAuthenticate` | Our NetworkID (u64). |
+| `nethernet.peerPmsgId` | from the session | Peer PmsgId (a `System.Guid`); read automatically for `hostName` / `room.sessionName`. |
+| `nethernet.responseTimeoutMs` | `45000` | Waits for CONNECTRESPONSE; upstream's 15s produces `connecterror:14`. |
+| `nethernet.inactivityTimeoutMs` | `45000` | Waits for ICE to become `connected`; upstream's 5s produces `connecterror:9`. |
+
+## Events
+
+| Event | Args | Meaning |
+| --- | --- | --- |
+| `msaCode` | `{ verification_uri, user_code }` | Device-code sign-in. Emitted by `createClient`; nothing is printed unless nobody listens. |
+| `join` | — | Login finished (`server_to_client_handshake`, or `play_status` when the server skips encryption). |
+| `spawn` | — | In the world. Never fires with `autoInitPlayer: false`. |
+| `packet` | `{ data, fullBuffer }` | Every decoded packet, both directions. |
+| `<packet name>` | `params` | Per-packet events, e.g. `on('text')`. |
+| `kick` | disconnect params | The server refused us. |
+| `error` | `Error` | The join failed. |
+| `close` / `transportClose` | reason | Session over. |
+
+## Sending packets
+
+`queue` batches a packet into the next tick batch, `write` sends immediately. Both take
+`(name, params)` and use minecraft-data's schema for the version you selected.
+
+```js
+client.queue('command_request', {
+  command: 'me hi',                 // what a chat-typed `/me hi` produces, without the slash
+  origin: {
+    type: 'automationplayer',       // what the game itself sends for a chat command
+    uuid: randomUUID(),             // fresh per command
+    request_id: randomUUID(),
+    player_entity_id: 0n            // li64: a BigInt, not a number
+  },
+  internal: false,
+  version: 'latest'
+})
+```
+
+A `player` origin (your own uuid plus your runtime entity id) is accepted by the schema but is what
+the client sends for a command it could **not** parse, and rooms answer it with "unknown command".
+Prefer `automationplayer`.
+
+### BigInt fields
+
+64-bit fields are `BigInt` on the wire. Passing a `Number` throws `SizeOf error`:
+
+| Field | Type |
+| --- | --- |
+| `command_request.origin.player_entity_id` | `li64` |
+| `move_player.tick`, `mob_effect.tick` | `varint64` |
+| `update_abilities.entity_unique_id` | `li64` |
+| `move_player.runtime_id`, `command_request` command strings' runtime ids | `varint` (Number) |
+
+### Text / chat packets
+
+minecraft-data models the `text` packet's body variant key as a three-value `category` enum, while
+the game uses the message type as that key. Building the params by hand therefore yields key `0`
+(raw) with member type `1` (chat), and the server closes with
+`packet_violation_warning { packet_id: 9, reason: "Invalid enum value" }`.
+
+The key must equal the type:
+
+```js
+client.queue('text', {
+  needs_translation: false,
+  category: 'authored',        // the wire key the game sends for `chat`
+  type: 'chat',
+  source_name: '',
+  message: 'hello',
+  xuid: '',
+  platform_chat_id: '',
+  has_filtered_message: false,
+  filtered_message: ''
+})
+// wire: 09 00 01 01 00 02 <msg> 00 00 00
+```
+
+## Closing
+
+`client.close()` (or `disconnect(reason)`) tears down the session. A session can also end from the
+host leaving, which arrives as `transportClose`.
