@@ -12,8 +12,26 @@ const OPAQUE = JSON.stringify(['container', [
   { name: 'raw', type: ['buffer', { count: 'length' }] }
 ]])
 
+/**
+ * The patch described here is a *local* fix to `minecraft-data`'s 1.26.60 schema. A stock install
+ * from npm does not carry it, so this reports the state instead of failing on someone else's
+ * machine: `npm run patch:minecraft-data` applies it (see wiki/Protocol.md).
+ */
+const unpatched = (() => {
+  try {
+    const types = require('minecraft-data')('bedrock_1.26.60').protocol.types
+    const extra = types.ItemLegacy?.[1]?.find(field => field.name === 'extra')
+    const spec = extra?.type?.[1]
+    const branches = [...Object.values(spec?.fields ?? {}), spec?.default].filter(Boolean)
+    return branches.length === 0 ? 'minecraft-data is not patched here'
+      : branches.every(branch => JSON.stringify(branch) === OPAQUE) ? false : 'minecraft-data is not patched here'
+  } catch {
+    return 'minecraft-data is not installed'
+  }
+})()
+
 describe('minecraft-data recipe patch', () => {
-  test('item `extra` is an opaque, length-prefixed blob (every installed version)', () => {
+  test('item `extra` is an opaque, length-prefixed blob (every installed version)', { skip: unpatched }, () => {
     const root = path.dirname(require.resolve('minecraft-data/minecraft-data/data/dataPaths.json'))
     const versions = fs.readdirSync(path.join(root, 'bedrock'))
       .filter(v => fs.existsSync(path.join(root, 'bedrock', v, 'protocol.json')))

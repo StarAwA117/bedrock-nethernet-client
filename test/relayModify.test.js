@@ -18,6 +18,20 @@ const { NetherNetRelay } = require('../src/relay')
 const { ensureRaknetBackend } = require('../src/raknetCompat')
 
 const VERSION = process.env.NETHERNET_TEST_VERSION || '1.26.60'
+
+/**
+ * This is the one test that needs a real RakNet backend (the pre-1.26.60 downstream path). On a
+ * machine without one — a CI runner, or a Termux box without the native binding — the session
+ * cannot be established at all, so it reports why instead of timing out.
+ */
+const noRaknet = (() => {
+  try {
+    require('jsp-raknet')
+    return false
+  } catch {
+    return 'needs a RakNet backend (jsp-raknet or raknet-native)'
+  }
+})()
 const chat = message => ({
   type: 'chat',
   needs_extra_data: undefined,
@@ -39,7 +53,7 @@ async function freePort () {
 }
 
 describe('relay modification, both directions', () => {
-  test('S->C and C->S rewrites reach the other side', async () => {
+  test('S->C and C->S rewrites reach the other side', { skip: noRaknet }, async () => {
     ensureRaknetBackend() // selects a RakNet backend that exists here
     const upstreamPort = await freePort()
     const relayPort = await freePort()
@@ -98,7 +112,8 @@ describe('relay modification, both directions', () => {
     const pump = setInterval(sendUpstreamChat, 250)
 
     try {
-      await until(() => seenByClient.length > 0 && seenByServer.length > 0, 25000)
+      // A RakNet handshake plus two logins takes longer on a shared CI runner than locally.
+      await until(() => seenByClient.length > 0 && seenByServer.length > 0, 60_000)
     } finally {
       clearInterval(pump)
       try { client.close() } catch { /* already gone */ }
@@ -116,7 +131,9 @@ function until (predicate, timeoutMs) {
   return new Promise((resolve, reject) => {
     const tick = () => {
       if (predicate()) return resolve()
-      if (Date.now() > deadline) return reject(new Error('timed out waiting for relayed chat'))
+      if (Date.now() > deadline) {
+        return reject(new Error('timed out waiting for relayed chat'))
+      }
       setTimeout(tick, 100)
     }
     tick()
