@@ -16,7 +16,8 @@
     "proxy"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm test"
   },
   "files": [
     "index.js",
@@ -45,5 +46,8 @@
   },
   "bugs": {
     "url": "https://github.com/StarAwA117/bedrock-nethernet-client/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

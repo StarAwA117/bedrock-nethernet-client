@@ -44,12 +44,12 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
 
 | Document | Contents |
 | --- | --- |
-| [wiki/Getting-started.md](wiki/Getting-started.md) | install, credentials, first join, first relay |
-| [wiki/Client.md](wiki/Client.md) | every `createClient` option, events, sending packets |
-| [wiki/Relay.md](wiki/Relay.md) | relay topology, packet routing rules, rewriting traffic |
-| [wiki/Protocol.md](wiki/Protocol.md) | how NetherNet works: signalling, identity, nonce, ICE |
-| [wiki/Troubleshooting.md](wiki/Troubleshooting.md) | what each failure looks like and what causes it |
-| [wiki/Using-as-a-dependency.md](wiki/Using-as-a-dependency.md) | consuming the repository directly, `npm link`, layout |
+| [wiki/Getting-started.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Getting-started.md) | install, credentials, first join, first relay |
+| [wiki/Client.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Client.md) | every `createClient` option, events, sending packets |
+| [wiki/Relay.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Relay.md) | relay topology, packet routing rules, rewriting traffic |
+| [wiki/Protocol.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Protocol.md) | how NetherNet works: signalling, identity, nonce, ICE |
+| [wiki/Troubleshooting.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Troubleshooting.md) | what each failure looks like and what causes it |
+| [wiki/Using-as-a-dependency.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Using-as-a-dependency.md) | consuming the repository directly, `npm link`, layout |
 
 ## Examples
 
