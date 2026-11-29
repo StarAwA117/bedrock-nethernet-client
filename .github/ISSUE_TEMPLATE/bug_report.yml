@@ -1,0 +1,48 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please never paste a `credentials.json`, a token or a raw capture: they contain your account.
+        Replace gamertags and xuids with `Steve` / `0000000000000000`.
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: The Bedrock version you joined with, e.g. 1.26.60
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node.js version
+      description: Output of `node -v`
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Client (joining a room)
+        - Relay (serving as a server)
+        - Authentication
+        - Packet schema / encoding
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: The behaviour you see, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Output with `DEBUG='nethernet-client:*'` set. Remove tokens, gamertags and xuids.
+      render: shell

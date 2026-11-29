@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # bedrock-protocol internals are pinned as a unit: bump them together.
+      bedrock:
+        patterns:
+          - bedrock-protocol
+          - minecraft-data
+          - nethernet

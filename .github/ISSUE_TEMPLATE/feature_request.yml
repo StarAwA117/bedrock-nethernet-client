@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest something the package should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The use case, not necessarily the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How you imagine it
+      description: An API sketch or a packet sequence is welcome.
+  - type: markdown
+    attributes:
+      value: |
+        Note the scope: this package covers NetherNet rooms, the client that joins them and the relay
+        in front of them. Realms and RakNet-only features belong upstream in
+        [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol).
