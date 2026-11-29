@@ -26,13 +26,37 @@
 | Event | Args | Meaning |
 | --- | --- | --- |
 | `msaCode` | `{ verification_uri, user_code }` | Device-code sign-in. Emitted by `createClient`; nothing is printed unless nobody listens. |
-| `join` | — | Login finished (`server_to_client_handshake`, or `play_status` when the server skips encryption). |
+| `join` | — | Login finished (`server_to_client_handshake`, or `play_status` when the server skips encryption). **The world has not been delivered yet** — see below. |
 | `spawn` | — | In the world. Never fires with `autoInitPlayer: false`. |
 | `packet` | `{ data, fullBuffer }` | Every decoded packet, both directions. |
 | `<packet name>` | `params` | Per-packet events, e.g. `on('text')`. |
 | `kick` | disconnect params | The server refused us. |
 | `error` | `Error` | The join failed. |
 | `close` / `transportClose` | reason | Session over. |
+
+## When it is safe to send
+
+`join` fires as soon as the login handshake completes, which is *before* the room sends `play_status`,
+the resource packs and `start_game`. A game packet in that window is an `unexpected_packet` and the
+room closes the session with an empty message:
+
+```
+C->S command_request          <- too early
+S->C play_status
+S->C resource_packs_info
+S->C disconnect {"reason":"unexpected_packet","message":""}
+```
+
+Wait for `start_game` before sending anything that is not part of the login. It arrives even with
+`autoInitPlayer: false`, so this works for a client that never spawns:
+
+```js
+client.once('start_game', () => {
+  client.queue('command_request', { /* ... */ })
+})
+```
+
+`spawn` is the other safe point, but it only fires when the client actually enters the world.
 
 ## Sending packets
 

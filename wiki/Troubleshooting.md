@@ -21,7 +21,8 @@ default except a device code, and only when nobody listens for `msaCode`.
 | --- | --- |
 | "Connecting to the multiplayer server" | The game never received `network_settings`. The relay's server side must handle the game's login; `DEBUG` shows `C->S request_network_settings` followed by `S->C network_settings`. |
 | "Locating the server" | The pack exchange did not finish. The room's `resource_packs_info` must reach the game and `resource_pack_stack` must follow. If the room sends no packs a native client may also log missing geometry assets — that content mismatch is the room's, not the relay's. |
-| The room disconnects with `unexpected_packet` | A second login reached the room: a game-side login packet was queued before the room was dialled and flushed later. Both directions must filter **before** queueing. |
+| The room disconnects with `unexpected_packet` | A second login reached the room (a game-side login packet was queued before the room was dialled and flushed later — both directions must filter **before** queueing), or a game packet was sent before `start_game`. Check the order of `C->S` packets: nothing but the login belongs before `start_game`. |
+| `disconnect` with an empty `message` | Always read `reason`: `{"reason":"unexpected_packet","message":""}` names the cause that the message leaves out. Log the whole packet, not `message`. |
 | The room disconnects with `invalid_command_request_packet` | A command was forwarded that the room rejects, e.g. a relay-only command such as `/.fly` was not cancelled. |
 | The game freezes or crashes right after "Locating the server" | `start_game` arrived while the client was still in the pack state machine. The relay holds the world until the exchange finishes; check the timeout if a client never answers. |
 
