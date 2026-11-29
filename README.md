@@ -1,5 +1,9 @@
 # bedrock-nethernet-client
 
+[![test](https://github.com/StarAwA117/bedrock-nethernet-client/actions/workflows/test.yml/badge.svg)](https://github.com/StarAwA117/bedrock-nethernet-client/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/bedrock-nethernet-client.svg)](https://www.npmjs.com/package/bedrock-nethernet-client)
+[![license](https://img.shields.io/npm/l/bedrock-nethernet-client.svg)](LICENSE)
+
 Minecraft Bedrock NetherNet client and relay, built on [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol).
 
 Since 1.26.60 a Bedrock client reaches an "external server" over **NetherNet**: Xbox Live session
