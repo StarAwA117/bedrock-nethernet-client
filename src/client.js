@@ -16,6 +16,7 @@ const LoginVerify = require('bedrock-protocol/src/handshake/loginVerify')
 const { NethernetClient } = require('bedrock-protocol/src/nethernet/index')
 
 const { RoomSignal } = require('./room/signal')
+const { muteServerUi } = require('./serverUi')
 const { attachAuthInput } = require('./authInput')
 const { normalizeClientOptions, validateClientOptions } = require('./options')
 
@@ -78,6 +79,13 @@ class NetherNetClient extends Client {
         inner.responseTimeoutMs = n.responseTimeoutMs ?? CONNECT_TIMEOUT_MS
         inner.inactivityTimeoutMs = n.inactivityTimeoutMs ?? CONNECT_TIMEOUT_MS
       }
+    }
+
+    // A Script API world drives the client's UI with packets (dialogs, toasts, titles, camera,
+    // transfer). Dropping them keeps a bot that only reads chat from being blocked by a modal
+    // form or moved to another server. Off for the relay, which must forward everything.
+    if (this.options.muteServerUi !== false) {
+      this.serverUi = muteServerUi(this, { version: this.options.version })
     }
 
     // Track that the session actually carries traffic; a signalling close before that is fatal,

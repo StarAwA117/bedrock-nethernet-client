@@ -13,7 +13,9 @@
 | `version` | session's protocol | `'1.26.60'` or `'26.60'`; must exist in bedrock-protocol's `Versions` table. |
 | `credentials` | — | Credential file. Reused when it exists, created on the first sign-in; omit to sign in every run. |
 | `authflow` / `onMsaCode` | — | Passed through to bedrock-protocol's online auth. |
-| `autoInitPlayer` | `true` | `false` joins the room but never enters the world: no `set_local_player_as_initialized`, no spawn, no "joined the game". |
+| `autoInitPlayer` | `false` | **Defaults to off here** (upstream defaults to on). Joins the room without entering the world: no `set_local_player_as_initialized`, no `spawn`, no "joined the game" announcement. Set `true` to behave like a real player. |
+| `skipResourcePacks` | `true` | Answer `resource_packs_info` with `have_all_packs`, so the room sends no `resource_pack_data_info` / `resource_pack_chunk_data` at all. A bot never renders the add-ons those megabytes are for; `false` runs the normal exchange but still does not download. |
+| `muteServerUi` | `true` | Drop the packets a Script API world uses to drive the client's UI: `modal_form_request` (a dialog blocks until answered), `toast_request`, `set_title`, `show_credits`, `boss_event`, `transfer` (would end the session), `player_fog` and the `camera_*` family. Chat and movement are never touched. The filter reads the packet id only, so it costs nothing per packet. The relay sets this to `false`: it has to forward everything. |
 | `sessionNonceTimeoutMs` | `10000` | How long to wait for `custom.nonces[our xuid]`. |
 | `connectTimeout` | `45000` | Outer deadline covering signalling, TURN auth and ICE. |
 | `nethernet.networkId` | from `worldAuthenticate` | Our NetworkID (u64). |

@@ -94,6 +94,19 @@ function normalizeClientOptions (options = {}) {
   // first thing dropped — the client asks for them again.
   out.maxHeldBytes ??= MAX_HELD_BYTES
 
+  // Join the room, do not enter the world. A client that spawns is a player in the world: it is
+  // announced, simulated and expected to send input. A room client is usually after chat and
+  // packets, so this is off unless asked for. `spawn` never fires while it is off.
+  out.autoInitPlayer ??= false
+
+  // Skip the pack download: claim the packs are already installed and finish the exchange.
+  // Rooms with add-ons ship megabytes of pack chunks that a bot never renders.
+  out.skipResourcePacks ??= true
+
+  // Drop the packets a Script API world uses to drive the client's UI (dialogs, toasts, titles,
+  // camera, transfer). See src/serverUi.js.
+  out.muteServerUi ??= true
+
   if (options.version != null) out.version = normalizeVersion(options.version)
   out.nethernet = nethernet
   return out

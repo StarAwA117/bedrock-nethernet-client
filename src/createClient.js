@@ -120,15 +120,24 @@ function wireGameFlow (client) {
     }
   })
 
-  const completeResourcePacks = () => client.write('resource_pack_client_response', {
-    response_status: 'completed',
-    // Added in 1.26.40; older serializers ignore this field.
-    response_status_name: 'resourcepackstackfinished',
+  /** Answer the pack exchange. `response_status_name` was added in 1.26.40; older schemas ignore it. */
+  const answer = (status, name) => client.write('resource_pack_client_response', {
+    response_status: status,
+    response_status_name: name,
     resourcepackids: []
   })
+  const completeResourcePacks = () => answer('completed', 'resourcepackstackfinished')
   client.once('resource_packs_info', () => {
-    completeResourcePacks()
-    client.once('resource_pack_stack', completeResourcePacks)
+    if (client.options.skipResourcePacks !== false) {
+      // Claim the packs are already installed: the room then sends `resource_pack_stack` and no
+      // `resource_pack_data_info` / `resource_pack_chunk_data` at all, so megabytes of add-on
+      // chunks are never transferred to a client that will not render them.
+      answer('have_all_packs', 'downloadingfinished')
+      client.once('resource_pack_stack', completeResourcePacks)
+    } else {
+      completeResourcePacks()
+      client.once('resource_pack_stack', completeResourcePacks)
+    }
 
     client.queue('client_cache_status', { enabled: false })
 

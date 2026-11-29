@@ -90,3 +90,6 @@ the Mojang documentation for 1.26.60 and 1.26.66 is byte-identical over all 1014
 | 5 | `player_auth_input` is sent about 20×/s after spawning | the host never advances our simulation otherwise, so our entity cannot be hit and the bot looks idle; the position is echoed from the host, never simulated locally |
 | 6 | relay `clientbound` listeners can replace `data.params` | upstream captures the values before emitting, so a server→client rewrite was silently dropped |
 | 7 | the relay's own client keeps answering the room for the whole session | upstream swaps `readPacket` for a plain forward at `join`, which leaves the room waiting on a resource-pack answer until it times out |
+| 8 | a room client does not spawn unless asked (`autoInitPlayer` defaults to false) | a client that spawns is a player in the world — announced, simulated, expected to send input — which is not what "join a room and read packets" means |
+| 9 | the pack exchange is answered with `have_all_packs` (`skipResourcePacks`) | an add-on pack is megabytes of chunks for something a bot never renders; claiming the packs are installed ends the exchange in one packet |
+| 10 | server-driven UI packets are dropped (`muteServerUi`) | a Script API world opens modal forms, toasts and titles, and can `transfer` the session away; a bot that only reads chat wants none of that |

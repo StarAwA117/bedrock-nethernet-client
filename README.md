@@ -38,7 +38,9 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
 ## What you get
 
 - **`createClient(options)`** — a Bedrock client that joins an Xbox Live room. Activity-handle
-  discovery, the session nonce and the PmsgId addressing are handled for you.
+  discovery, the session nonce and the PmsgId addressing are handled for you. By default it joins
+  without spawning, skips the resource-pack download and ignores server-driven UI (dialogs, toasts,
+  titles, camera, transfer).
 - **`Relay`** — bedrock-protocol's relay with a room-capable upstream. `clientbound` and
   `serverbound` hooks can read and rewrite packets in both directions; untouched packets are
   forwarded as their original bytes.
