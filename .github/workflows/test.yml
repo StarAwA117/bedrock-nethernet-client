@@ -9,14 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: [20, 22]
+        node: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - run: npm install
+      - run: npm install --no-audit --no-fund
+      # Every test is offline: WebRTC over loopback, Xbox authentication faked.
       - run: npm test
-        env:
-          # Every test runs offline: WebRTC over loopback, auth faked.
-          DEBUG: ''
