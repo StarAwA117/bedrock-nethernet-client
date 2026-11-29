@@ -16,7 +16,7 @@
     "proxy"
   ],
   "scripts": {
-    "test": "node --test 'test/*.test.js'"
+    "test": "node --test"
   },
   "files": [
     "index.js",
