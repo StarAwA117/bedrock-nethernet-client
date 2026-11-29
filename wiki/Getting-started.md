@@ -12,6 +12,24 @@
 npm install bedrock-nethernet-client
 ```
 
+### If npm refuses the git dependency
+
+`bedrock-protocol` depends on `prismarine-xbox-services`, which is published on GitHub rather than
+npm. npm 12 and newer refuse git dependencies by default:
+
+```
+npm error code EALLOWGIT
+npm error Fetching packages of type "git" have been disabled
+```
+
+Allow them for this install (or once, with `npm config set allow-git all`):
+
+```bash
+npm install bedrock-nethernet-client --allow-git=all
+```
+
+No other dependency uses a git URL.
+
 ## Sign in
 
 Authentication is online-only: `offline: true` is rejected, and Realms are unsupported. The first

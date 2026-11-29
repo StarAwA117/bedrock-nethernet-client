@@ -26,7 +26,7 @@ relay.listen()
 ## Install
 
 ```bash
-npm install bedrock-nethernet-client
+npm install bedrock-nethernet-client          # npm 12+: add --allow-git=all
 ```
 
 Node 20+. Authentication is online-only; `offline: true` is rejected and Realms are unsupported.
