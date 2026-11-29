@@ -60,6 +60,21 @@ than dropped, so one bad packet does not end the session. A *persistent* failure
 name means the schema and the game disagree — check that `minecraft-data` is new enough for the
 version, and that any hand-edited `protocol.json` entries are still correct.
 
+## Running the tests
+
+```bash
+npm test                  # everything that runs without sockets
+NETHERNET_E2E=1 npm test  # also the RakNet end-to-end relay test
+```
+
+The whole suite is offline: Xbox authentication is faked, WebRTC runs over the loopback interface.
+`test/relayModify.test.js` is opt-in because it needs a real RakNet backend (both `jsp-raknet` and
+`raknet-native` are optional peers of bedrock-protocol) and a UDP loopback that behaves like a real
+one; the routing it covers is also pinned by `test/packetRouting.test.js` without sockets.
+
+`test/schemaPatch.test.js` reports whether the local `minecraft-data` carries the recipe `extra`
+patch (see [Protocol.md](Protocol.md)); on a stock install it skips.
+
 ## Known limits
 
 - **Realms are unsupported**: a Realm join response carries no `SupportedConnections[].PmsgId`, and

@@ -20,11 +20,18 @@ const { ensureRaknetBackend } = require('../src/raknetCompat')
 const VERSION = process.env.NETHERNET_TEST_VERSION || '1.26.60'
 
 /**
- * This is the one test that needs a real RakNet backend (the pre-1.26.60 downstream path). On a
- * machine without one — a CI runner, or a Termux box without the native binding — the session
- * cannot be established at all, so it reports why instead of timing out.
+ * End-to-end across a real RakNet session: a bedrock-protocol server, this package's Relay, and a
+ * bedrock-protocol client. It needs a working RakNet backend (both jsp-raknet and raknet-native
+ * are optional peers of bedrock-protocol) and a UDP loopback that behaves like a real one.
+ *
+ * The same routing is covered without sockets by test/packetRouting.test.js and
+ * test/relayPlayer.test.js, so this one is opt-in: a CI runner without the native binding would
+ * otherwise spend a minute on a session that cannot be established.
+ *
+ *   NETHERNET_E2E=1 npm test
  */
 const noRaknet = (() => {
+  if (process.env.NETHERNET_E2E !== '1') return 'set NETHERNET_E2E=1 to run the RakNet end-to-end test'
   try {
     require('jsp-raknet')
     return false
