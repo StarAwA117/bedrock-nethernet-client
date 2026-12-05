@@ -92,8 +92,7 @@ module.exports = {
   captureConnections,
   getMyXuid,
   pickSessionXuid,
-  captureSessionNonce,
-  FIELDS
+  captureSessionNonce
 }
 
 // --------------------------------------------------------- session nonce
@@ -161,7 +160,7 @@ async function captureSessionNonce (client, config, xuid, opts = {}) {
   }
 
   const noncesOf = doc => (doc && typeof doc === 'object') ? doc.properties?.custom?.nonces : null
-  const pick = doc => {
+  const nonceOf = doc => {
     const nonces = noncesOf(doc)
     if (!nonces || typeof nonces !== 'object') return null
     return nonces[xuid] ?? nonces[String(xuid)] ?? null
@@ -179,7 +178,7 @@ async function captureSessionNonce (client, config, xuid, opts = {}) {
   }
 
   // 1) joinSession snapshot — usually enough, zero cost
-  let nonce = pick(session.current)
+  let nonce = nonceOf(session.current)
   if (nonce) return apply(nonce)
   debug('nonce absent from joinSession snapshot (issued keys: %s); polling for it', issuedKeys(session.current))
 
@@ -196,18 +195,18 @@ async function captureSessionNonce (client, config, xuid, opts = {}) {
         session.off('changed', onChanged)
         resolve(value)
       }
-      const onChanged = doc => { const n = pick(doc); if (n) done(n) }
+      const onChanged = doc => { const n = nonceOf(doc); if (n) done(n) }
       timer = setTimeout(() => done(null), intervalMs)
       session.on('changed', onChanged)
       // get() hits the API directly; it rejects while the session is not open — ignore, the loop times out
       Promise.resolve()
         .then(() => session.get({ timeout: intervalMs }))
-        .then(doc => { const n = pick(doc); if (n) done(n) })
+        .then(doc => { const n = nonceOf(doc); if (n) done(n) })
         .catch(() => {})
     })
     if (raced) return apply(raced)
     // The RTA may also have updated _current without reaching this branch
-    nonce = pick(session.current)
+    nonce = nonceOf(session.current)
     if (nonce) return apply(nonce)
   }
 

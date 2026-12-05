@@ -68,12 +68,11 @@ function normalizeClientOptions (options = {}) {
   if (options.offline) throw new Error(OFFLINE_MESSAGE)
   if (options.realms) throw new Error(REALMS_MESSAGE)
 
-  const out = { ...options, transport: 'nethernet' }
-  const nethernet = { ...options.nethernet }
-
   // Xbox Live room session signalling is the only path. The legacy WebSocket
   // /ws/v1.0/signaling/{id} does not exist in the binary, so force 'jsonrpc':
   // otherwise the client tries it first and wastes a timeout before falling back.
+  const out = { ...options, transport: 'nethernet' }
+  const nethernet = { ...options.nethernet }
   nethernet.signalling = 'services'
   nethernet._signallingProtocol ??= 'jsonrpc'
   out.port ??= 19132
@@ -140,7 +139,6 @@ module.exports = {
   REALMS_MESSAGE,
   CURRENT_VERSION,
   randomNetworkId,
-  normalizeVersion,
   tryNormalizeVersion,
   normalizeClientOptions,
   validateClientOptions,

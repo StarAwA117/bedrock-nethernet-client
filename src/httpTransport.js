@@ -5,6 +5,7 @@
 const WEBRTC_BACKEND = 'wrtc'
 
 const debug = require('debug')('nethernet-client:transport')
+
 /**
  * bedrock-protocol transport backed by NetherNet **HTTP signalling** — how a 1.26.60 client
  * reaches a server entered as `IP:port`.
@@ -17,8 +18,7 @@ const debug = require('debug')('nethernet-client:transport')
  * SDP offer (all ICE candidates) to `/v1/join/{clientNetworkId}` and expects our answer — with a
  * session-level `a=identity` assertion, or it refuses the connection.
  */
-const { Server } = require('nethernet')
-const { SignalType } = require('nethernet')
+const { Server, SignalType } = require('nethernet')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const { HttpSignalingServer } = require('./httpSignaling')
@@ -44,11 +44,6 @@ class HttpSignalingTransport {
       : (options.identityFile ?? path.join(__dirname, '..', 'nethernet-identity.pem'))
     this.identity = loadIdentity(identityFile)
     if (identityFile) debug(`server identity: ${identityFile}`)
-    // Full ICE for HTTP signalling: candidates travel inside the SDP, so gathering must finish
-    // before the answer is sent (no trickle over this channel).
-
-    // Native libwebrtc: the room's opening burst is several megabytes and its SCTP handles that
-    // without the JS stack's stalls.
     this.nethernet = new Server({
       networkId: BigInt(networkId),
       webrtcBackend: WEBRTC_BACKEND

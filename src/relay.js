@@ -175,12 +175,11 @@ class NetherNetRelay extends Relay {
       options = { ...options, transport: netherNetOnly(version) ? 'nethernet' : 'raknet' }
     }
     // Only relevant for `transport: 'raknet'` callers; it picks a backend that actually loads.
-    const raknetCompat = options.transport === 'raknet' ? ensureRaknetBackend() : null
+    // Called for its effect on bedrock-protocol's defaults, not for a return value.
+    if (options.transport === 'raknet') ensureRaknetBackend()
     // Server creation is upstream's, unchanged: the caller supplies `host`/`port` (a Relay
     // cannot guess them) and everything else comes from Options.defaultOptions.
     super(options)
-    // Derived constructors cannot touch `this` before super(), so compute first.
-    this.raknetCompat = raknetCompat
     // Fix upstream's clientbound MITM asymmetry (see src/relayPlayer.js). A caller-supplied
     // `relayPlayer` keeps its own readUpstream — that class may deliberately override it.
     if (!options.relayPlayer) this.RelayPlayer = modifyingRelayPlayer(this.RelayPlayer)
@@ -256,37 +255,18 @@ class NetherNetRelay extends Relay {
    * @returns {Promise<{host: string, port: number}>}
    */
   async listen () {
-    const { port } = this.options
-    // Default: bind exactly like upstream (udp4). That is the configuration that is known to be
-    // reachable from other apps here; `ipv6: true` opts into a dual-stack udp6 socket for setups
-    // where the client only speaks IPv6.
-    const dualStack = this.options.ipv6 === true &&
-      (this.options.host === '0.0.0.0' || this.options.host === '::')
-    const dgram = require('node:dgram')
-    const createSocket = dgram.createSocket
-    const host = dualStack ? '::' : this.options.host
-    if (dualStack) {
-      dgram.createSocket = (options, callback) => (options && options.type === 'udp4'
-        ? createSocket({ ...options, type: 'udp6', ipv6Only: false }, callback)
-        : createSocket(options, callback))
-      this.options.host = host
-    }
     try {
-      const bound = await super.listen()
-      return bound
+      return await super.listen()
     } catch (error) {
-      if (error?.code === 'EADDRINUSE') {
-        // NetherNet signalling is TCP; RakNet is UDP.
-        const nethernet = this.options.transport === 'nethernet'
-        const protocol = nethernet ? 'TCP' : 'UDP'
-        const probe = nethernet ? 'ss -tlnp' : 'ss -ulnp'
-        throw new Error(`${protocol} port ${port} on ${host} is already in use, so the relay is ` +
-          'NOT listening. A leftover relay or the game itself may hold it: stop it (or set ' +
-          `\`port\` to another value) and try again. Check with: ${probe} | grep ${port}`)
-      }
-      throw error
-    } finally {
-      dgram.createSocket = createSocket
+      if (error?.code !== 'EADDRINUSE') throw error
+      // NetherNet signalling is TCP, RakNet is UDP, and the raw EADDRINUSE says neither.
+      const nethernet = this.options.transport === 'nethernet'
+      const protocol = nethernet ? 'TCP' : 'UDP'
+      const probe = nethernet ? 'ss -tlnp' : 'ss -ulnp'
+      throw new Error(`${protocol} port ${this.options.port} on ${this.options.host} is already ` +
+        'in use, so the relay is NOT listening. A leftover relay or the game itself may hold it: ' +
+        'stop it (or set `port` to another value) and try again. ' +
+        `Check with: ${probe} | grep ${this.options.port}`)
     }
   }
 

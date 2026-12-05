@@ -16,12 +16,9 @@ const LoginVerify = require('bedrock-protocol/src/handshake/loginVerify')
 const { NethernetClient } = require('bedrock-protocol/src/nethernet/index')
 
 const { RoomSignal } = require('./room/signal')
-
 const { attachAuthInput } = require('./authInput')
-const { normalizeClientOptions, validateClientOptions } = require('./options')
-
+const { normalizeClientOptions, validateClientOptions, CONNECT_TIMEOUT_MS } = require('./options')
 const debug = require('debug')('nethernet-client:client')
-const { CONNECT_TIMEOUT_MS } = require('./options')
 
 class NetherNetClient extends Client {
   /** @param {object} options see README; `offline: true` is always rejected */
@@ -64,20 +61,16 @@ class NetherNetClient extends Client {
       host: this.options.host,
       webrtcBackend: 'wrtc'
     })
-    // Upstream's wrapper only forwards `webrtcBackend`, so both negotiation timeouts keep
-    // nethernet's defaults: responseTimeoutMs 15s (waiting for CONNECTRESPONSE ->
-    // connecterror:14) and inactivityTimeoutMs only 5s (waiting for ICE to become
-    // connected after the answer -> connecterror:9). ICE over TURN regularly needs more
-    // than 5s, so both are raised here; override with the `nethernet.*` options.
+    // Upstream's wrapper forwards only `webrtcBackend`, so nethernet keeps its own timeouts:
+    // 15s waiting for CONNECTRESPONSE (connecterror:14) and 5s for ICE to reach `connected`
+    // (connecterror:9). TURN regularly needs longer than the second one, so both are raised to
+    // the connect timeout; override with `nethernet.responseTimeoutMs` / `.inactivityTimeoutMs`.
     {
       const inner = this.connection?.nethernet
-      const n = this.options.nethernet ?? {}
+      const nethernetOptions = this.options.nethernet ?? {}
       if (inner && typeof inner === 'object') {
-        // responseTimeoutMs / inactivityTimeoutMs — upstream defaults are 15s / 5s, both too
-        // short for this path (connecterror:14 / connecterror:9). Same value as the overall
-        // connect timeout in src/options.js.
-        inner.responseTimeoutMs = n.responseTimeoutMs ?? CONNECT_TIMEOUT_MS
-        inner.inactivityTimeoutMs = n.inactivityTimeoutMs ?? CONNECT_TIMEOUT_MS
+        inner.responseTimeoutMs = nethernetOptions.responseTimeoutMs ?? CONNECT_TIMEOUT_MS
+        inner.inactivityTimeoutMs = nethernetOptions.inactivityTimeoutMs ?? CONNECT_TIMEOUT_MS
       }
     }
 
