@@ -99,6 +99,10 @@ function normalizeClientOptions (options = {}) {
   // packets, so this is off unless asked for. `spawn` never fires while it is off.
   out.autoInitPlayer ??= false
 
+  // Answer the pack exchange at all. `false` leaves it to the caller — useful when something in
+  // front of the client has to see or rewrite those packets.
+  out.respondToPacks ??= true
+
   // Skip the pack download: claim the packs are already installed and finish the exchange.
   // Rooms with add-ons ship megabytes of pack chunks that a bot never renders.
   out.skipResourcePacks ??= true

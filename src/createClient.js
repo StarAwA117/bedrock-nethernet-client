@@ -90,59 +90,71 @@ function resolveRoom (options) {
 function wireGameFlow (client) {
   client.connect()
 
-  // Vanilla order: the client acknowledges `start_game` by itself, and the server answers
-  // with `play_status{player_spawn}`. Upstream does the opposite — it waits for
-  // `player_spawn` before sending the acknowledgement — so a server that expects the
-  // acknowledgement first deadlocks: no `spawn` event, no `player_auth_input`, no chat, and
-  // the player is eventually dropped. Send it here instead, and swallow the duplicate so a
-  // server that rejects a second one never sees it.
-  const send = client.write.bind(client)
-  client.write = (name, params) => {
-    if (name === 'set_local_player_as_initialized') {
-      if (client._initSent) return
-      client._initSent = true
+  // Upstream waits for `play_status{player_spawn}` before announcing the player, and some hosts
+  // never send it — the world then arrives and nothing acknowledges it. `start_game` carries the
+  // entity id, so it is the earliest point that can be acknowledged; the guard makes the two
+  // paths (`player_spawn` from upstream, this one) send it once.
+  if (client.options.autoInitPlayer === true) {
+    const write = client.write.bind(client)
+    client.write = (name, params) => {
+      if (name === 'set_local_player_as_initialized') {
+        if (client._initSent) return
+        client._initSent = true
+      }
+      return write(name, params)
     }
-    return send(name, params)
+    client.on('start_game', params => {
+      const runtimeId = params?.runtime_entity_id ?? client.entityId
+      if (runtimeId == null) return
+      client.write('set_local_player_as_initialized', { runtime_entity_id: runtimeId })
+    })
   }
-  client.on('start_game', params => {
-    if (client.options.autoInitPlayer === false || client._initSent) return
-    // Upstream never assigns entityId; the server tells us in start_game.
-    const runtimeId = params?.runtime_entity_id ?? client.entityId
-    if (runtimeId == null) return
-    client.entityId ??= runtimeId
-    client.write('set_local_player_as_initialized', { runtime_entity_id: runtimeId })
-  })
 
-  // Echo network_stack_latency back so latency-tracking servers stay happy.
-  client.on('network_stack_latency', (packet) => {
-    if (packet.needs_response) {
-      client.queue('network_stack_latency', { timestamp: packet.timestamp, needs_response: false })
-    }
-  })
+  // The caller answers the pack exchange itself (a relay does). Everything below is still wanted:
+  // it is what a real client does after the packs.
+  if (client.options.respondToPacks === false) return wirePostLogin(client)
 
-  /** Answer the pack exchange. `response_status_name` was added in 1.26.40; older schemas ignore it. */
+  /** `response_status_name` was added in 1.26.40; older serializers ignore it. */
   const answer = (status, name) => client.write('resource_pack_client_response', {
     response_status: status,
     response_status_name: name,
     resourcepackids: []
   })
-  const completeResourcePacks = () => answer('completed', 'resourcepackstackfinished')
-  client.once('resource_packs_info', () => {
-    if (client.options.skipResourcePacks !== false) {
-      // Claim the packs are already installed: the room then sends `resource_pack_stack` and no
-      // `resource_pack_data_info` / `resource_pack_chunk_data` at all, so megabytes of add-on
-      // chunks are never transferred to a client that will not render them.
-      answer('have_all_packs', 'downloadingfinished')
-      client.once('resource_pack_stack', completeResourcePacks)
-    } else {
-      completeResourcePacks()
-      client.once('resource_pack_stack', completeResourcePacks)
+
+  // `on`, not `once`: a re-sent `resource_packs_info` must be answered again or the host waits.
+  client.on('resource_packs_info', () => {
+    // Claim the packs are already installed: the room then sends `resource_pack_stack` and no
+    // `resource_pack_data_info` / `resource_pack_chunk_data` at all, so an add-on's megabytes are
+    // never transferred to a client that will not render them.
+    if (client.options.skipResourcePacks !== false) answer('have_all_packs', 'downloadingfinished')
+    else answer('completed', 'resourcepackstackfinished')
+  })
+  client.on('resource_pack_stack', () => answer('completed', 'resourcepackstackfinished'))
+
+  wirePostLogin(client)
+}
+
+/**
+ * What every client does after the packs — upstream's own `connect()` logic, unchanged.
+ *
+ * `minimalSteps` refuses the cache announcement, the chunk radius and the latency answer at the
+ * write/queue boundary, so the decision about sending them lives in exactly one place.
+ *
+ * @param {object} client
+ */
+function wirePostLogin (client) {
+  // Echo network_stack_latency back so latency-tracking servers stay happy.
+  client.on('network_stack_latency', packet => {
+    if (packet.needs_response) {
+      client.queue('network_stack_latency', { timestamp: packet.timestamp, needs_response: false })
     }
+  })
 
+  client.once('resource_packs_info', () => {
     client.queue('client_cache_status', { enabled: false })
-
-    if (client.versionLessThanOrEqualTo('1.20.80')) client.queue('tick_sync', { request_time: BigInt(Date.now()), response_time: 0n })
-
+    if (client.versionLessThanOrEqualTo('1.20.80')) {
+      client.queue('tick_sync', { request_time: BigInt(Date.now()), response_time: 0n })
+    }
     sleep(500).then(() => client.queue('request_chunk_radius', { chunk_radius: client.viewDistance || 10 }))
   })
 
@@ -155,6 +167,7 @@ function wireGameFlow (client) {
 
     client.once('spawn', () => {
       keepalive = setInterval(() => {
+        // The client fills in request_time, the server answers with response_time.
         client.queue('tick_sync', { request_time: client.tick, response_time: 0n })
         client.tick += keepAliveIntervalBig
       }, 50 * keepAliveInterval)
