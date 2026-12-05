@@ -16,16 +16,12 @@ const LoginVerify = require('bedrock-protocol/src/handshake/loginVerify')
 const { NethernetClient } = require('bedrock-protocol/src/nethernet/index')
 
 const { RoomSignal } = require('./room/signal')
-const { muteServerUi } = require('./serverUi')
-const { minimalSteps } = require('./minimal')
+
 const { attachAuthInput } = require('./authInput')
 const { normalizeClientOptions, validateClientOptions } = require('./options')
 
 const debug = require('debug')('nethernet-client:client')
 const { CONNECT_TIMEOUT_MS } = require('./options')
-
-/** The packets that put a client into the world. Never sent while `autoInitPlayer` is false. */
-const SPAWN_PACKETS = new Set(['set_local_player_as_initialized', 'player_auth_input'])
 
 class NetherNetClient extends Client {
   /** @param {object} options see README; `offline: true` is always rejected */
@@ -84,34 +80,6 @@ class NetherNetClient extends Client {
         inner.inactivityTimeoutMs = n.inactivityTimeoutMs ?? CONNECT_TIMEOUT_MS
       }
     }
-
-    // No spawn, guaranteed: with `autoInitPlayer: false` the client must never announce itself as
-    // an in-world player. Upstream only guards this in one place, so the two packets that put a
-    // client into the world are refused here as well — a client that spawns is announced,
-    // simulated and expected to send input, which is not what "join a room" means.
-    if (this.options.autoInitPlayer === false) {
-      for (const method of ['write', 'queue']) {
-        const original = this[method].bind(this)
-        this[method] = (name, ...rest) => {
-          if (SPAWN_PACKETS.has(name)) {
-            debug('%s(%s) refused: autoInitPlayer is false', method, name)
-            return
-          }
-          return original(name, ...rest)
-        }
-      }
-    }
-
-    // A Script API world drives the client's UI with packets (dialogs, toasts, titles, camera,
-    // transfer). Dropping them keeps a bot that only reads chat from being blocked by a modal
-    // form or moved to another server. Off for the relay, which must forward everything.
-    if (this.options.muteServerUi !== false) {
-      this.serverUi = muteServerUi(this, { version: this.options.version })
-    }
-
-    // Send nothing a real client would not send. This runs after the spawn guard above, so its
-    // refusal list composes with it: both drop packets at the write/queue boundary.
-    if (this.options.minimalSteps !== false) this.minimal = minimalSteps(this)
 
     // Track that the session actually carries traffic; a signalling close before that is fatal,
     // after it is noise (see the signalling error handler below).

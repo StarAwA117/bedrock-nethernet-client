@@ -213,18 +213,3 @@ describe('step', () => {
     assert.strictEqual(await step('x', async () => 42), 42)
   })
 })
-
-describe('no spawn by default', () => {
-  test('the defaults join without entering the world', () => {
-    const { normalizeClientOptions } = require('../src/options')
-    const options = normalizeClientOptions({ hostName: 'Steve' })
-    assert.strictEqual(options.autoInitPlayer, false, 'no spawn unless asked for')
-    assert.strictEqual(options.skipResourcePacks, true, 'no pack download')
-    assert.strictEqual(options.muteServerUi, true, 'no server-driven UI')
-  })
-
-  test('autoInitPlayer can still be turned back on', () => {
-    const { normalizeClientOptions } = require('../src/options')
-    assert.strictEqual(normalizeClientOptions({ hostName: 'Steve', autoInitPlayer: true }).autoInitPlayer, true)
-  })
-})

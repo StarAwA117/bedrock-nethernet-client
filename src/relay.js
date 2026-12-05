@@ -111,11 +111,7 @@ function buildUpstreamOptions (relayOptions, dest, ds) {
     // Same as upstream Relay: the upstream client must stay passive. If it spawns itself the
     // room streams resource packs, start_game and the first chunks to it during its own login —
     // all before the downstream game is spliced in — and there is nothing left to forward.
-    autoInitPlayer: false,
-    // The relay forwards the room's packets, so it must not drop any of them, and its own client
-    // still performs the full login a room expects.
-    muteServerUi: false,
-    minimalSteps: false
+    autoInitPlayer: false
   }
 
   if (dest.hostName) opts.hostName = dest.hostName

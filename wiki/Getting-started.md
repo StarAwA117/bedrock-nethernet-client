@@ -88,3 +88,31 @@ a modern client talks NetherNet over HTTP signalling.
 - [Client.md](Client.md) — every option, events, sending packets
 - [Relay.md](Relay.md) — routing rules, rewriting traffic, buffering
 - [Troubleshooting.md](Troubleshooting.md) — what a failure looks like
+## A client that stays out of the way
+
+The package joins a room and forwards what the room sends — nothing more. What a *bot* usually
+wants instead is a handful of small decisions, and all of them are plain events:
+
+```js
+const client = createClient({ hostName: 'Steve', autoInitPlayer: false }) // never spawns
+
+// no pack download: claim the packs are installed
+client.removeAllListeners('resource_packs_info')
+client.on('resource_packs_info', () => client.write('resource_pack_client_response', {
+  response_status: 'have_all_packs',
+  response_status_name: 'downloadingfinished',
+  resourcepackids: []
+}))
+
+// nothing that only exists to be simulated
+const IGNORED = new Set(['client_cache_status', 'request_chunk_radius', 'network_stack_latency', 'tick_sync'])
+for (const method of ['write', 'queue']) {
+  const original = client[method].bind(client)
+  client[method] = (name, params) => (IGNORED.has(name) ? undefined : original(name, params))
+}
+
+// server-driven UI, dropped by packet id before the frame is parsed
+client.readPacket = packet => (muted(readVarint(packet)) ? undefined : parse(packet))
+```
+
+Wait for `start_game` before sending anything else — see [Client.md](Client.md#when-it-is-safe-to-send).

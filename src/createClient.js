@@ -94,7 +94,7 @@ function wireGameFlow (client) {
   // never send it — the world then arrives and nothing acknowledges it. `start_game` carries the
   // entity id, so it is the earliest point that can be acknowledged; the guard makes the two
   // paths (`player_spawn` from upstream, this one) send it once.
-  if (client.options.autoInitPlayer === true) {
+  if (client.options.autoInitPlayer !== false) {
     const write = client.write.bind(client)
     client.write = (name, params) => {
       if (name === 'set_local_player_as_initialized') {
@@ -110,35 +110,36 @@ function wireGameFlow (client) {
     })
   }
 
-  // The caller answers the pack exchange itself (a relay does). Everything below is still wanted:
-  // it is what a real client does after the packs.
-  if (client.options.respondToPacks === false) return wirePostLogin(client)
-
-  /** `response_status_name` was added in 1.26.40; older serializers ignore it. */
-  const answer = (status, name) => client.write('resource_pack_client_response', {
-    response_status: status,
-    response_status_name: name,
-    resourcepackids: []
-  })
-
-  // `on`, not `once`: a re-sent `resource_packs_info` must be answered again or the host waits.
-  client.on('resource_packs_info', () => {
-    // Claim the packs are already installed: the room then sends `resource_pack_stack` and no
-    // `resource_pack_data_info` / `resource_pack_chunk_data` at all, so an add-on's megabytes are
-    // never transferred to a client that will not render them.
-    if (client.options.skipResourcePacks !== false) answer('have_all_packs', 'downloadingfinished')
-    else answer('completed', 'resourcepackstackfinished')
-  })
-  client.on('resource_pack_stack', () => answer('completed', 'resourcepackstackfinished'))
+  // The pack exchange, in the same shape as upstream. `on`, not `once`: a re-sent
+  // `resource_packs_info` must be answered again or the host waits.
+  client.on('resource_packs_info', () => answerPacks(client))
+  client.on('resource_pack_stack', () => answerPacks(client))
 
   wirePostLogin(client)
 }
 
 /**
- * What every client does after the packs — upstream's own `connect()` logic, unchanged.
+ * Answer the pack exchange.
  *
- * `minimalSteps` refuses the cache announcement, the chunk radius and the latency answer at the
- * write/queue boundary, so the decision about sending them lives in exactly one place.
+ * Upstream answers `completed` straight away, which asks the host for the pack list and then waits
+ * for the packs themselves. Answering `have_all_packs` claims they are already installed: the host
+ * replies with `resource_pack_stack` and sends no `resource_pack_data_info` /
+ * `resource_pack_chunk_data` at all. Override by replacing the client's `resource_packs_info`
+ * listener.
+ *
+ * @param {object} client
+ */
+function answerPacks (client) {
+  client.write('resource_pack_client_response', {
+    response_status: 'have_all_packs',
+    // Added in 1.26.40; older serializers ignore this field.
+    response_status_name: 'downloadingfinished',
+    resourcepackids: []
+  })
+}
+
+/**
+ * What every client does after the packs — upstream's own `connect()` logic, unchanged.
  *
  * @param {object} client
  */

@@ -27,9 +27,6 @@ const REALMS_MESSAGE =
  */
 const CONNECT_TIMEOUT_MS = 45_000
 
-/** Packets parked for an absent peer are capped at this many bytes. */
-const MAX_HELD_BYTES = 32 * 1024 * 1024
-
 /**
  * A NetworkID is an opaque u64 (currently a decimal string on the wire, §9).
  * createClient() requires one; hosts that publish a room generate it here.
@@ -88,34 +85,6 @@ function normalizeClientOptions (options = {}) {
   // for the same reason (src/relay.js); keep both paths at 45s. Override with `connectTimeout`.
   out.connectTimeout ??= CONNECT_TIMEOUT_MS
 
-  // Ceiling for packets the relay parks while the other peer is absent or still handshaking
-  // (game not joined, room still dialling, world held for the pack exchange). A stalled peer
-  // must not turn the relay into an unbounded buffer, so the budget is finite and chunks are the
-  // first thing dropped — the client asks for them again.
-  out.maxHeldBytes ??= MAX_HELD_BYTES
-
-  // Join the room, do not enter the world. A client that spawns is a player in the world: it is
-  // announced, simulated and expected to send input. A room client is usually after chat and
-  // packets, so this is off unless asked for. `spawn` never fires while it is off.
-  out.autoInitPlayer ??= false
-
-  // Answer the pack exchange at all. `false` leaves it to the caller — useful when something in
-  // front of the client has to see or rewrite those packets.
-  out.respondToPacks ??= true
-
-  // Skip the pack download: claim the packs are already installed and finish the exchange.
-  // Rooms with add-ons ship megabytes of pack chunks that a bot never renders.
-  out.skipResourcePacks ??= true
-
-  // Drop the packets a Script API world uses to drive the client's UI (dialogs, toasts, titles,
-  // camera, transfer) and the scoreboard, which is a common way to label clients.
-  // See src/serverUi.js.
-  out.muteServerUi ??= true
-
-  // Send only what a non-spawning room client needs: no cache announcement, no chunk radius, no
-  // latency answers. Every extra step is something a server can observe. See src/minimal.js.
-  out.minimalSteps ??= true
-
   if (options.version != null) out.version = normalizeVersion(options.version)
   out.nethernet = nethernet
   return out
@@ -167,7 +136,6 @@ function pickVersionFromServerInfo (info) {
 module.exports = {
   Versions,
   CONNECT_TIMEOUT_MS,
-  MAX_HELD_BYTES,
   OFFLINE_MESSAGE,
   REALMS_MESSAGE,
   CURRENT_VERSION,

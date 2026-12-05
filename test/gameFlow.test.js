@@ -10,7 +10,7 @@ const { wireGameFlow } = require('../src/createClient')
 class FakeClient extends EventEmitter {
   constructor (options = {}) {
     super()
-    this.options = { autoInitPlayer: false, respondToPacks: true, skipResourcePacks: true, ...options }
+    this.options = { ...options }
     this.written = []
     this.queued = []
     this.versionLessThanOrEqualTo = () => false
@@ -32,47 +32,39 @@ const statuses = client => client.written
   .map(entry => entry.params.response_status)
 
 describe('pack exchange', () => {
-  test('skipResourcePacks claims the packs are installed, then completes the stack', () => {
-    const client = new FakeClient({ skipResourcePacks: true })
+  test('claims the packs are installed, so no pack data is requested', () => {
+    const client = new FakeClient()
     wireGameFlow(client)
     client.emit('resource_packs_info', {})
     assert.deepStrictEqual(statuses(client), ['have_all_packs'])
-    client.emit('resource_pack_stack', {})
-    assert.deepStrictEqual(statuses(client), ['have_all_packs', 'completed'])
-    assert.strictEqual(client.written.find(entry => entry.params?.response_status === 'have_all_packs').params.response_status_name, 'downloadingfinished')
-  })
-
-  test('without the bypass the exchange completes the vanilla way', () => {
-    const client = new FakeClient({ skipResourcePacks: false })
-    wireGameFlow(client)
-    client.emit('resource_packs_info', {})
-    client.emit('resource_pack_stack', {})
-    assert.deepStrictEqual(statuses(client), ['completed', 'completed'])
+    const answered = client.written.find(entry => entry.params?.response_status === 'have_all_packs')
+    assert.strictEqual(answered.params.response_status_name, 'downloadingfinished')
   })
 
   test('a repeated resource_packs_info is answered again, not ignored', () => {
-    const client = new FakeClient({ skipResourcePacks: false })
+    const client = new FakeClient()
     wireGameFlow(client)
     client.emit('resource_packs_info', {})
     client.emit('resource_packs_info', {})
     assert.strictEqual(statuses(client).length, 2)
   })
 
-  test('respondToPacks: false leaves the exchange to the caller', () => {
-    const client = new FakeClient({ respondToPacks: false })
+  test('a caller can replace the answer by removing the listener', () => {
+    // This is the extension point: no option for it, just the event.
+    const client = new FakeClient()
     wireGameFlow(client)
+    client.removeAllListeners('resource_packs_info')
+    client.on('resource_packs_info', () => {
+      client.write('resource_pack_client_response', { response_status: 'completed', response_status_name: 'resourcepackstackfinished', resourcepackids: [] })
+    })
     client.emit('resource_packs_info', {})
-    client.emit('resource_pack_stack', {})
-    assert.deepStrictEqual(statuses(client), [], 'nothing answered')
-    // The rest of a normal client still happens: a relay answering the packs itself still wants
-    // its cache status and latency echo.
-    assert.ok(client.queued.some(entry => entry.name === 'client_cache_status'))
+    assert.deepStrictEqual(statuses(client), ['completed'])
   })
 })
 
 describe('spawn', () => {
-  test('autoInitPlayer default is off, so nothing announces the client', () => {
-    const client = new FakeClient()
+  test('autoInitPlayer: false keeps the client out of the world', () => {
+    const client = new FakeClient({ autoInitPlayer: false })
     wireGameFlow(client)
     client.emit('start_game', { runtime_entity_id: 42n })
     assert.deepStrictEqual(client.written.filter(entry => entry.name === 'set_local_player_as_initialized'), [])

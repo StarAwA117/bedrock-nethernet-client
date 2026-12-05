@@ -15,7 +15,8 @@
  */
 const debug = require('debug')('nethernet-client:relayplayer')
 const { isDebug } = require('bedrock-protocol/src/datatypes/util')
-const { MAX_HELD_BYTES } = require('./options')
+/** Packets parked for an absent peer are capped at this many bytes. */
+const DEFAULT_MAX_HELD_BYTES = 32 * 1024 * 1024
 
 /** JSON-safe snapshot of params: null when the value cannot be compared this way (BigInt, …). */
 function snapshotParams (params) {
@@ -72,7 +73,6 @@ const PACK_TIMEOUT_MS = 3000
  * of megabytes, and the room keeps streaming). Dropping chunks is safe: the client asks for them
  * again through `request_chunk_radius`.
  */
-const DEFAULT_MAX_HELD_BYTES = MAX_HELD_BYTES
 
 function modifyingRelayPlayer (Base) {
   return class ModifyingRelayPlayer extends Base {

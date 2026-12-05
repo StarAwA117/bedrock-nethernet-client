@@ -13,11 +13,7 @@
 | `version` | session's protocol | `'1.26.60'` or `'26.60'`; must exist in bedrock-protocol's `Versions` table. |
 | `credentials` | — | Credential file. Reused when it exists, created on the first sign-in; omit to sign in every run. |
 | `authflow` / `onMsaCode` | — | Passed through to bedrock-protocol's online auth. |
-| `autoInitPlayer` | `false` | **Defaults to off here** (upstream defaults to on). Joins the room without entering the world: no `set_local_player_as_initialized`, no `spawn`, no "joined the game" announcement. Set `true` to behave like a real player. |
-| `respondToPacks` | `true` | Answer the pack exchange at all. `false` leaves it to the caller — for something that has to see or rewrite those packets (a relay does this itself). The rest of the post-login flow still runs. |
-| `skipResourcePacks` | `true` | Answer `resource_packs_info` with `have_all_packs`, so the room sends no `resource_pack_data_info` / `resource_pack_chunk_data` at all. A bot never renders the add-ons those megabytes are for; `false` runs the normal exchange but still does not download. |
-| `minimalSteps` | `true` | Send only what a non-spawning room client needs. An allowlist at the `write`/`queue` boundary drops `client_cache_status`, `client_cache_blob_status`, `request_chunk_radius`, `network_stack_latency`, `tick_sync`, `emote`, `interact`, `inventory_transaction` and friends: every one of them exists to be simulated, and each is something a server can observe. Extend with `{ allow: ['client_cache_status'] }` for an experiment; the relay keeps it off. |
-| `muteServerUi` | `true` | Drop the packets a Script API world uses to drive the client's UI: `modal_form_request` (a dialog blocks until answered), `toast_request`, `set_title`, `show_credits`, `boss_event`, `transfer` (would end the session), `player_fog`, the `camera_*` family, and the scoreboard (`set_display_objective`, `set_score`, `remove_objective`, `set_scoreboard_identity`) which is a common way to label clients. Chat and movement are never touched. The filter reads the packet id only, so it costs nothing per packet. The relay sets this to `false`: it has to forward everything. |
+| `autoInitPlayer` | `true` (upstream) | Upstream's own flag: `false` joins the room without entering the world (no `set_local_player_as_initialized`, no `spawn`). |
 | `sessionNonceTimeoutMs` | `10000` | How long to wait for `custom.nonces[our xuid]`. |
 | `connectTimeout` | `45000` | Outer deadline covering signalling, TURN auth and ICE. |
 | `nethernet.networkId` | from `worldAuthenticate` | Our NetworkID (u64). |
@@ -37,6 +33,38 @@
 | `kick` | disconnect params | The server refused us. |
 | `error` | `Error` | The join failed. |
 | `close` / `transportClose` | reason | Session over. |
+
+## Beyond what the library does
+
+The library keeps the same options as bedrock-protocol and adds nothing to them. What a particular
+use case wants instead of the defaults — no spawn, no pack download, no server-driven UI — belongs
+in the use case, and every hook needed for it is already a plain event:
+
+```js
+const { createClient } = require('bedrock-nethernet-client')
+const client = createClient({ hostName: 'Steve' })
+
+// no spawn: drop the two packets that put a client into the world
+const SPAWN = new Set(['set_local_player_as_initialized', 'player_auth_input'])
+for (const method of ['write', 'queue']) {
+  const original = client[method].bind(client)
+  client[method] = (name, params) => (SPAWN.has(name) ? undefined : original(name, params))
+}
+
+// no pack download: claim the packs are installed
+client.removeAllListeners('resource_packs_info')
+client.on('resource_packs_info', () => client.write('resource_pack_client_response', {
+  response_status: 'have_all_packs',
+  response_status_name: 'downloadingfinished',
+  resourcepackids: []
+}))
+
+// no server-driven UI: drop by packet id, before the frame is parsed
+client.on('packet', ({ data }) => { /* … */ })
+```
+
+The snippets in [Getting-started.md](Getting-started.md#a-client-that-stays-out-of-the-way) show the
+whole set, including the packet-id filter for the UI packets.
 
 ## When it is safe to send
 
