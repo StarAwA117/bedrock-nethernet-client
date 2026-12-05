@@ -26,7 +26,13 @@ const MUTED = [
   'camera_presets',
   'camera_aim_assist_presets',
   'camera_spline',
-  'motion_prediction_hints'
+  'motion_prediction_hints',
+  // Scoreboards are a common way to detect and label clients (a hidden objective, a score per
+  // player). A room client has nothing to display, so it never acts on them.
+  'set_display_objective',
+  'set_score',
+  'remove_objective',
+  'set_scoreboard_identity'
 ]
 
 /** Varint, unsigned, little groups of seven bits — the packet id is the first field. */

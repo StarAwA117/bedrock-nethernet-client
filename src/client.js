@@ -17,6 +17,7 @@ const { NethernetClient } = require('bedrock-protocol/src/nethernet/index')
 
 const { RoomSignal } = require('./room/signal')
 const { muteServerUi } = require('./serverUi')
+const { minimalSteps } = require('./minimal')
 const { attachAuthInput } = require('./authInput')
 const { normalizeClientOptions, validateClientOptions } = require('./options')
 
@@ -107,6 +108,10 @@ class NetherNetClient extends Client {
     if (this.options.muteServerUi !== false) {
       this.serverUi = muteServerUi(this, { version: this.options.version })
     }
+
+    // Send nothing a real client would not send. This runs after the spawn guard above, so its
+    // refusal list composes with it: both drop packets at the write/queue boundary.
+    if (this.options.minimalSteps !== false) this.minimal = minimalSteps(this)
 
     // Track that the session actually carries traffic; a signalling close before that is fatal,
     // after it is noise (see the signalling error handler below).

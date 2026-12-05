@@ -49,6 +49,13 @@ describe('readVarint', () => {
 })
 
 describe('mutedPacketIds', () => {
+  test('the scoreboard is muted: it is a common way to label clients', () => {
+    const ids = mutedPacketIds(VERSION)
+    for (const name of ['set_display_objective', 'set_score', 'remove_objective']) {
+      assert.ok(ids.has(idOf(name)), `${name} is muted`)
+    }
+  })
+
   test('resolves every muted name to an id for this version', () => {
     const ids = mutedPacketIds(VERSION)
     for (const name of MUTED) {

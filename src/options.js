@@ -104,8 +104,13 @@ function normalizeClientOptions (options = {}) {
   out.skipResourcePacks ??= true
 
   // Drop the packets a Script API world uses to drive the client's UI (dialogs, toasts, titles,
-  // camera, transfer). See src/serverUi.js.
+  // camera, transfer) and the scoreboard, which is a common way to label clients.
+  // See src/serverUi.js.
   out.muteServerUi ??= true
+
+  // Send only what a non-spawning room client needs: no cache announcement, no chunk radius, no
+  // latency answers. Every extra step is something a server can observe. See src/minimal.js.
+  out.minimalSteps ??= true
 
   if (options.version != null) out.version = normalizeVersion(options.version)
   out.nethernet = nethernet

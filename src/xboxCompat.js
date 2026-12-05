@@ -15,7 +15,15 @@
 
 const IGNORED = [
   /reading 'members'/,
-  /prismarine-xbox-services[\\/]src[\\/]xbox[\\/]session\.js/
+  /prismarine-xbox-services[\\/]src[\\/]xbox[\\/]session\.js/,
+  // Join failures that already reach the caller through the client's 'error' event. Retrown, they
+  // only crash the process a second time, after a clean error has been printed.
+  /no joinable room hosted by/,
+  /Couldn't find any sessions/,
+  /Couldn't find a session/,
+  /Couldn't find a Nethernet ID/,
+  // A client torn down mid-join: AbortError with no message.
+  /^AbortError/
 ]
 
 let installed = false
