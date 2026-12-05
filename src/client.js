@@ -23,6 +23,9 @@ const { normalizeClientOptions, validateClientOptions } = require('./options')
 const debug = require('debug')('nethernet-client:client')
 const { CONNECT_TIMEOUT_MS } = require('./options')
 
+/** The packets that put a client into the world. Never sent while `autoInitPlayer` is false. */
+const SPAWN_PACKETS = new Set(['set_local_player_as_initialized', 'player_auth_input'])
+
 class NetherNetClient extends Client {
   /** @param {object} options see README; `offline: true` is always rejected */
   constructor (options = {}) {
@@ -78,6 +81,23 @@ class NetherNetClient extends Client {
         // connect timeout in src/options.js.
         inner.responseTimeoutMs = n.responseTimeoutMs ?? CONNECT_TIMEOUT_MS
         inner.inactivityTimeoutMs = n.inactivityTimeoutMs ?? CONNECT_TIMEOUT_MS
+      }
+    }
+
+    // No spawn, guaranteed: with `autoInitPlayer: false` the client must never announce itself as
+    // an in-world player. Upstream only guards this in one place, so the two packets that put a
+    // client into the world are refused here as well — a client that spawns is announced,
+    // simulated and expected to send input, which is not what "join a room" means.
+    if (this.options.autoInitPlayer === false) {
+      for (const method of ['write', 'queue']) {
+        const original = this[method].bind(this)
+        this[method] = (name, ...rest) => {
+          if (SPAWN_PACKETS.has(name)) {
+            debug('%s(%s) refused: autoInitPlayer is false', method, name)
+            return
+          }
+          return original(name, ...rest)
+        }
       }
     }
 
