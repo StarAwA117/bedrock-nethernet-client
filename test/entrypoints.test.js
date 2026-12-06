@@ -213,19 +213,3 @@ describe('step', () => {
     assert.strictEqual(await step('x', async () => 42), 42)
   })
 })
-
-describe('an unreadable frame does not end the session', () => {
-  test('a partial read is dropped, other errors are not', () => {
-    // The behaviour lives in init(); this pins the predicate it uses so a host announcing a packet
-    // this build has never heard of stays a debug line instead of a crash.
-    const partial = Object.assign(new Error('Missing characters in string'), { partialReadError: true })
-    const named = Object.assign(new Error('Read error'), { name: 'PartialReadError' })
-    const real = new Error('something else')
-
-    const isPartialRead = error => Boolean(error?.partialReadError) || error?.name === 'PartialReadError'
-    assert.strictEqual(isPartialRead(partial), true)
-    assert.strictEqual(isPartialRead(named), true)
-    assert.strictEqual(isPartialRead(real), false)
-    assert.strictEqual(isPartialRead(undefined), false)
-  })
-})

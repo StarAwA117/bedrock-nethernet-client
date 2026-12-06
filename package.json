@@ -1,6 +1,6 @@
 {
   "name": "bedrock-nethernet-client",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "description": "Minecraft Bedrock NetherNet client and relay: join Xbox Live rooms and forward a game's traffic into them",
   "author": "StarAwA117 <starawa10001@outlook.com> (https://starawa117.github.io)",
   "license": "MIT",
