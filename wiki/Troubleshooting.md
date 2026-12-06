@@ -54,6 +54,17 @@ a game that stays silent (`downstreamTimeoutMs`). If `DEBUG` shows
 `holding more than 32MB for a peer that is not answering`, the other side has stopped responding:
 raise the cap only if the peer is genuinely slow, otherwise find out why it stopped.
 
+## A frame the schema cannot read
+
+A host may announce a packet this build has never seen — `server_script_debug_drawer` is a live
+example, where protodef fails with `Missing characters in string, found size is 274 expected size
+was 536870972`. The frame is **dropped** and counted (`client.skippedPackets`), with a line under
+`DEBUG='nethernet-client:*'`; the session continues. Upstream would raise an `error` event instead,
+which, with no listener, throws out of the transport callback and kills the process.
+
+If every packet from a room fails, the schema and the host disagree about the version: check that
+`version` matches what the room speaks (1.26.60 and 1.26.66 share one protocol).
+
 ## Packet decode failures
 
 `DEBUG` prints `undecodable frame (NB, first bytes …)`. Such a frame is forwarded unchanged rather

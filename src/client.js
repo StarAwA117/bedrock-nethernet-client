@@ -20,6 +20,14 @@ const { attachAuthInput } = require('./authInput')
 const { normalizeClientOptions, validateClientOptions, CONNECT_TIMEOUT_MS } = require('./options')
 const debug = require('debug')('nethernet-client:client')
 
+/**
+ * protodef's "I ran out of bytes" error. It means the schema and the host disagree about one
+ * packet, which is expected across minor versions and is not fatal.
+ */
+function isPartialRead (error) {
+  return Boolean(error?.partialReadError) || error?.name === 'PartialReadError'
+}
+
 class NetherNetClient extends Client {
   /** @param {object} options see README; `offline: true` is always rejected */
   constructor (options = {}) {
@@ -76,10 +84,21 @@ class NetherNetClient extends Client {
 
     // Track that the session actually carries traffic; a signalling close before that is fatal,
     // after it is noise (see the signalling error handler below).
+    //
+    // A frame the schema cannot parse is dropped instead of ending the session. A host announces
+    // packets this build has never heard of (`server_script_debug_drawer` is one), and upstream
+    // turns that into an `error` event — which, with no listener, throws out of the transport
+    // callback and kills the process. One unreadable packet is not a reason to lose the room.
     const originalReadPacket = this.readPacket.bind(this)
     this.readPacket = packet => {
       this._gotPackets = true
-      return originalReadPacket(packet)
+      try {
+        return originalReadPacket(packet)
+      } catch (error) {
+        if (!isPartialRead(error)) throw error
+        this.skippedPackets = (this.skippedPackets ?? 0) + 1
+        debug('skipping an unreadable %dB frame: %s', packet.length, error.message)
+      }
     }
 
     this.connection.onError = error => this.onConnectionError(error)
