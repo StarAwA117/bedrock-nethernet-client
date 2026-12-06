@@ -110,10 +110,27 @@ function wireGameFlow (client) {
     })
   }
 
-  // The pack exchange, in the same shape as upstream. `on`, not `once`: a re-sent
-  // `resource_packs_info` must be answered again or the host waits.
-  client.on('resource_packs_info', () => answerPacks(client))
-  client.on('resource_pack_stack', () => answerPacks(client))
+  // The pack exchange: the list is acknowledged as "already installed", and the stack as "done".
+  //
+  // Answering both with `have_all_packs` — which is what this did until 0.7.2 — makes the host
+  // re-send the exchange instead of starting the world, and it ends with
+  // `disconnect{reason: unexpected_packet}`.
+  //
+  // `on`, not `once`, because a re-sent `resource_packs_info` must be answered again; a repeat of
+  // the *same* stage within one exchange is ignored, which is what stops a host that echoes our
+  // answer from turning the exchange into a loop.
+  let stage = null
+  client.on('resource_packs_info', () => {
+    if (stage === 'info') return
+    stage = 'info'
+    answerPacks(client, 'have_all_packs', 'downloadingfinished')
+  })
+  client.on('resource_pack_stack', () => {
+    if (stage === 'stack') return
+    stage = 'stack'
+    answerPacks(client, 'completed', 'resourcepackstackfinished')
+  })
+  client.on('start_game', () => { stage = null })
 
   wirePostLogin(client)
 }
@@ -129,11 +146,11 @@ function wireGameFlow (client) {
  *
  * @param {object} client
  */
-function answerPacks (client) {
+function answerPacks (client, status, statusName) {
   client.write('resource_pack_client_response', {
-    response_status: 'have_all_packs',
+    response_status: status,
     // Added in 1.26.40; older serializers ignore this field.
-    response_status_name: 'downloadingfinished',
+    response_status_name: statusName,
     resourcepackids: []
   })
 }

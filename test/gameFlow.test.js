@@ -41,10 +41,35 @@ describe('pack exchange', () => {
     assert.strictEqual(answered.params.response_status_name, 'downloadingfinished')
   })
 
-  test('a repeated resource_packs_info is answered again, not ignored', () => {
+  test('the stack is completed, not acknowledged again', () => {
+    // Answering the stack with `have_all_packs` made hosts re-send the exchange and finally close
+    // with `unexpected_packet`.
     const client = new FakeClient()
     wireGameFlow(client)
     client.emit('resource_packs_info', {})
+    client.emit('resource_pack_stack', {})
+    assert.deepStrictEqual(statuses(client), ['have_all_packs', 'completed'])
+  })
+
+  test('a repeated exchange answers each stage once, then starts over', () => {
+    const client = new FakeClient()
+    wireGameFlow(client)
+    client.emit('resource_packs_info', {})
+    client.emit('resource_packs_info', {}) // an echo must not be answered twice
+    client.emit('resource_pack_stack', {})
+    client.emit('resource_pack_stack', {})
+    assert.deepStrictEqual(statuses(client), ['have_all_packs', 'completed'])
+    client.emit('start_game', {})
+    client.emit('resource_packs_info', {}) // a second world: answered again
+    assert.deepStrictEqual(statuses(client), ['have_all_packs', 'completed', 'have_all_packs'])
+  })
+
+  test('a re-sent exchange after a world is answered again', () => {
+    // Within one exchange a repeat is an echo and is ignored (above); a new world starts over.
+    const client = new FakeClient()
+    wireGameFlow(client)
+    client.emit('resource_packs_info', {})
+    client.emit('start_game', {})
     client.emit('resource_packs_info', {})
     assert.strictEqual(statuses(client).length, 2)
   })
