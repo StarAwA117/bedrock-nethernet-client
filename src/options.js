@@ -120,7 +120,13 @@ function validateClientOptions (options) {
 
 /**
  * Pick a bedrock-protocol version key from a GET /v1/join response body.
- * Returns null when the response does not identify a known version.
+ *
+ * Returns null when the response does not identify a version this build knows: a host speaking a
+ * newer protocol must not be silently treated as the newest one we ship, because the schema would
+ * then be wrong and every packet would fail to parse.
+ *
+ * @param {{protocol?: number|string, version?: string}} [info]
+ * @returns {string|null}
  */
 function pickVersionFromServerInfo (info) {
   if (!info || typeof info !== 'object') return null
@@ -129,7 +135,9 @@ function pickVersionFromServerInfo (info) {
     const byProtocol = Object.keys(Versions).find(v => Versions[v] === protocol)
     if (byProtocol) return byProtocol
   }
-  return tryNormalizeVersion(info.version)
+  // `undefined` means the field was absent; normalizeVersion would answer with the current version,
+  // which is a guess, not a fact.
+  return typeof info.version === 'string' ? tryNormalizeVersion(info.version) : null
 }
 
 module.exports = {

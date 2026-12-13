@@ -75,9 +75,22 @@ never sees a modern client. The relay picks the transport from the version for e
 
 ## Version table
 
-`minecraft-data` and `bedrock-protocol` decide what exists. Both ship 1.26.60 (protocol **2225**);
-the Mojang documentation for 1.26.60 and 1.26.66 is byte-identical over all 1014 schema files, so a
-1.26.66 client works when the package is told `version: '1.26.60'`.
+`minecraft-data` and `bedrock-protocol` decide what exists; this package builds no packet schema of
+its own, so a new game version only needs those two upgraded.
+
+| Version | Protocol | Notes |
+| --- | --- | --- |
+| 1.26.60 | 2225 | |
+| 1.26.66 | 2225 | same schema as 1.26.60 |
+| 1.26.70 | 2259 | adds `chat`, the online-music packets, `virtual_container_open/close`, removes `add_volume_entity` / `remove_volume_entity`; `text` gained a `queue` field |
+
+The packets this package builds — `command_request`, `text` (`chat` body), `resource_packs_info`,
+`resource_pack_client_response`, `set_local_player_as_initialized` — are byte-identical under
+`1.26.60` and `1.26.70`, which is what `test/versions.test.js` pins.
+
+A room that advertises a protocol this build does not know resolves to `null` rather than the
+newest known version: guessing would apply the wrong schema, and every packet would then fail to
+parse.
 
 ## Upstream differences
 

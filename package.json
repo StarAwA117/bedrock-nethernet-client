@@ -1,6 +1,6 @@
 {
   "name": "bedrock-nethernet-client",
-  "version": "0.7.4",
+  "version": "0.8.1",
   "description": "Minecraft Bedrock NetherNet client and relay: join Xbox Live rooms and forward a game's traffic into them",
   "author": "StarAwA117 <starawa10001@outlook.com> (https://starawa117.github.io)",
   "license": "MIT",
@@ -26,10 +26,10 @@
   ],
   "dependencies": {
     "@roamhq/wrtc": "^0.10.0",
-    "bedrock-protocol": "^3.61.0",
+    "bedrock-protocol": "^3.62.0",
     "debug": "^4.3.1",
     "json-bigint": "^1.0.0",
-    "minecraft-data": "^3.119.0",
+    "minecraft-data": "^3.120.0",
     "nethernet": "^1.1.2",
     "prismarine-auth": "^3.1.1",
     "prismarine-xbox-services": "PrismarineJS/prismarine-xbox-services#052a9676f514c5470a723651b1dbb1adcf238944"
