@@ -25,11 +25,14 @@ const { Relay } = require('bedrock-protocol')
 const debug = require('debug')('nethernet-client:relay')
 const { createClient } = require('./createClient')
 const { ensureRaknetBackend } = require('./raknetCompat')
-const { tryNormalizeVersion } = require('./options')
-const { CURRENT_VERSION } = require('bedrock-protocol/src/options')
+const {
+  tryNormalizeVersion,
+  CURRENT_VERSION,
+  randomNetworkId,
+  Versions
+} = require('./options')
 const { modifyingRelayPlayer, UPSTREAM_ONLY } = require('./relayPlayer')
 const { HttpSignalingTransport } = require('./httpTransport')
-const { randomNetworkId, Versions } = require('./options')
 
 /**
  * Whether this version can only be reached over NetherNet.

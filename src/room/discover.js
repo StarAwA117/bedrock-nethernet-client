@@ -165,18 +165,27 @@ function evaluate (sessionName, custom, { wantHost, wantProtocol }) {
   }
 }
 
-/** Protocol number -> bedrock version key (closest existing key when mcdata has none). */
+/** Protocol number -> bedrock version key, or null when this build does not know it. */
 function protocolToVersionKey (protocol) {
   const n = Number(protocol)
   if (!Number.isInteger(n) || n <= 0) return null
   return Object.keys(Versions).find(k => Versions[k] === n) ?? null
 }
 
+/**
+ * Protocol number of a version option, accepting both spellings the package allows
+ * (`1.26.70` and `26.70`). An unknown one yields null, which means "do not filter".
+ */
+function protocolOfVersion (version) {
+  if (!version) return null
+  return Versions[version] ?? Versions[`1.${version}`] ?? null
+}
+
 /** Build the evaluate() context from the public option names. */
 function context (opts = {}) {
   return {
     wantHost: opts.hostName ? String(opts.hostName).toLowerCase() : null,
-    wantProtocol: opts.version ? Versions[opts.version] : null
+    wantProtocol: protocolOfVersion(opts.version)
   }
 }
 

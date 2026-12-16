@@ -1,6 +1,6 @@
 const { test, describe } = require('node:test')
 const assert = require('node:assert')
-const { findJoinableSession, handleLooksDead, protocolToVersionKey } = require('../src/room/discover')
+const { findJoinableSession, handleLooksDead, protocolToVersionKey, pickHandle } = require('../src/room/discover')
 
 const XUID = '2535440000000000'
 const GOOD_CONN = [{ ConnectionType: 7, HostIpAddress: '', HostPort: 0, NetherNetId: '111', PmsgId: 'fc9c3a27-1a9d-25f5-70de-745a536778f1' }]
@@ -249,5 +249,20 @@ describe('findJoinableSession', () => {
     const found = await findJoinableSession(xbox, { concurrency: 2 })
     assert.strictEqual(found.sessionName, 'good', 'a throwing handle is skipped without failing the scan')
     assert.ok(xbox.calls.includes('bad'))
+  })
+})
+
+describe('version filtering accepts both spellings', () => {
+  const room = (name, protocol) => handleCp(name, baseCustom({ protocol }))
+
+  test('1.26.70 and 26.70 pick the same room', () => {
+    const handles = [room('old', 2225), room('new', 2259)]
+    assert.strictEqual(pickHandle(handles, { hostName: 'Steve', version: '1.26.70' }).sessionName, 'new')
+    assert.strictEqual(pickHandle(handles, { hostName: 'Steve', version: '26.70' }).sessionName, 'new')
+  })
+
+  test('no version does not filter', () => {
+    const handles = [room('old', 2225)]
+    assert.strictEqual(pickHandle(handles, { hostName: 'Steve' }).sessionName, 'old')
   })
 })

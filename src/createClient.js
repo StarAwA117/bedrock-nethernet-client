@@ -173,7 +173,12 @@ function wirePostLogin (client) {
     if (client.versionLessThanOrEqualTo('1.20.80')) {
       client.queue('tick_sync', { request_time: BigInt(Date.now()), response_time: 0n })
     }
-    sleep(500).then(() => client.queue('request_chunk_radius', { chunk_radius: client.viewDistance || 10 }))
+    // The client may be gone before the delay elapses; queueing then throws, and a rejected
+    // promise nobody awaits would take the process down.
+    sleep(500).then(() => {
+      if (client._closed) return
+      client.queue('request_chunk_radius', { chunk_radius: client.viewDistance || 10 })
+    }).catch(error => debug('request_chunk_radius failed: %s', error.message))
   })
 
   if (client.versionLessThanOrEqualTo('1.20.80')) {

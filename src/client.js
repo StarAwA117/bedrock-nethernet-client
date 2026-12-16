@@ -159,10 +159,7 @@ class NetherNetClient extends Client {
       this.connection.nethernet.credentials = credentials
     })
     // Upstream never subscribes to this; signalling errors would be dropped silently.
-    signalling.on('signalError', error => {
-      debug('signalling error: %s', error.message)
-      debug(`NetherNet signalling error: ${error.message}`)
-    })
+    signalling.on('signalError', error => debug('signalling error: %s', error.message))
     // Inbound From is a PmsgId (Guid); RoomSignal rewrites it to the room u64.
     debug('room signalling peerPmsgId=%s serverNetworkId=%s', peerPmsgId, this.connection.nethernet.serverNetworkId)
     // The signalling WebSocket only negotiates ICE. Once media flows, the room may close it at

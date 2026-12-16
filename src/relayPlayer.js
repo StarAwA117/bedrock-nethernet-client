@@ -107,7 +107,11 @@ function modifyingRelayPlayer (Base) {
         try { this.close('timeout') } catch { /* already gone */ }
       }, 250)
       this.idleTimer.unref?.()
-      this.once('close', () => clearInterval(this.idleTimer))
+      this.once('close', () => {
+        clearInterval(this.idleTimer)
+        clearTimeout(this.packTimer)
+        clearTimeout(this.startGameTimer)
+      })
     }
 
     /**
@@ -299,7 +303,12 @@ function modifyingRelayPlayer (Base) {
     /** Send now, or hold a chunk back until `start_game` has reached the client. */
     holdChunk (entry) {
       if (entry.name === 'start_game') {
-        setTimeout(() => { this.sentStartGame = true; this.flushChunkCaches() }, CHUNK_DELAY_MS)
+        this.startGameTimer = setTimeout(() => {
+          if (this._closed) return // the game left while the delay was running
+          this.sentStartGame = true
+          this.flushChunkCaches()
+        }, CHUNK_DELAY_MS)
+        this.startGameTimer.unref?.()
       } else if (entry.name === 'level_chunk' && !this.sentStartGame) {
         if (!this.reserve(entry.packet.length)) return
         this.chunkCache.push(entry)
