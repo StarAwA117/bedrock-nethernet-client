@@ -217,6 +217,41 @@ function pickHandle (handles, opts = {}) {
 }
 
 /**
+ * Why a host's handles were rejected — for the error a person reads when `$tp` cannot find the
+ * room. Each entry is one session with its reasons, deduplicated by session name.
+ *
+ * @param {Array<object>} handles activity handles from getActivityHandles()
+ * @param {{ hostName?: string, version?: string }} [opts]
+ * @returns {string[]}
+ */
+function describeNoRoom (handles, opts = {}) {
+  const ctx = context(opts)
+  const seen = new Set()
+  const out = []
+  for (const handle of handles ?? []) {
+    const custom = handle?.customProperties
+    if (!custom || typeof custom !== 'object') continue
+    if (ctx.wantHost && String(custom.hostName ?? '').toLowerCase() !== ctx.wantHost) continue
+    const sessionName = handle.sessionRef?.name
+    if (!sessionName || seen.has(sessionName)) continue
+    seen.add(sessionName)
+    const reasons = []
+    if (handle.relatedInfo?.closed === true) reasons.push('closed')
+    if (custom.Joinability === 'invite_only') reasons.push('invite only')
+    if (handleLooksDead(handle, custom)) {
+      reasons.push(`full (${custom.MemberCount ?? '?'}/${custom.MaxMemberCount ?? '?'})`)
+    }
+    const connections = extractConnections(custom.SupportedConnections)
+    if (!connections?.networkId || !connections.pmsgId) reasons.push('no usable connection info')
+    if (ctx.wantProtocol != null && custom.protocol != null && Number(custom.protocol) !== ctx.wantProtocol) {
+      reasons.push(`protocol ${custom.protocol}, this bot speaks ${ctx.wantProtocol} (${opts.version})`)
+    }
+    out.push(reasons.length > 0 ? reasons.join(', ') : 'rejected')
+  }
+  return out
+}
+
+/**
  * List every room the signed-in account can see, with its connection info.
  *
  * Closed and `invite_only` sessions are dropped; full ones are kept (the capacity is in
@@ -249,4 +284,11 @@ async function listRooms (xbox, opts = {}) {
   return rooms
 }
 
-module.exports = { findJoinableSession, pickHandle, listRooms, handleLooksDead, protocolToVersionKey }
+module.exports = {
+  findJoinableSession,
+  pickHandle,
+  describeNoRoom,
+  listRooms,
+  handleLooksDead,
+  protocolToVersionKey
+}

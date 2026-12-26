@@ -1,6 +1,6 @@
 const { test, describe } = require('node:test')
 const assert = require('node:assert')
-const { findJoinableSession, handleLooksDead, protocolToVersionKey, pickHandle } = require('../src/room/discover')
+const { findJoinableSession, handleLooksDead, protocolToVersionKey, pickHandle, describeNoRoom } = require('../src/room/discover')
 
 const XUID = '2535440000000000'
 const GOOD_CONN = [{ ConnectionType: 7, HostIpAddress: '', HostPort: 0, NetherNetId: '111', PmsgId: 'fc9c3a27-1a9d-25f5-70de-745a536778f1' }]
@@ -264,5 +264,24 @@ describe('version filtering accepts both spellings', () => {
   test('no version does not filter', () => {
     const handles = [room('old', 2225)]
     assert.strictEqual(pickHandle(handles, { hostName: 'Steve' }).sessionName, 'old')
+  })
+})
+
+describe('describeNoRoom explains why a host has no joinable session', () => {
+  test('nothing for that host', () => {
+    assert.deepStrictEqual(describeNoRoom([handleCp('s', baseCustom({ hostName: 'Other' }))], { hostName: 'Steve' }), [])
+  })
+
+  test('full, invite only, and protocol mismatch are named', () => {
+    const handles = [
+      handleCp('full', baseCustom({ hostName: 'Steve', MemberCount: 5, MaxMemberCount: 5 })),
+      handleCp('private', baseCustom({ hostName: 'Steve', Joinability: 'invite_only' })),
+      handleCp('old', baseCustom({ hostName: 'Steve', protocol: 2225 }))
+    ]
+    const reasons = describeNoRoom(handles, { hostName: 'Steve', version: '1.26.70' })
+    assert.strictEqual(reasons.length, 3)
+    assert.match(reasons[0], /full \(5\/5\)/)
+    assert.match(reasons[1], /invite only/)
+    assert.match(reasons[2], /protocol 2225, this bot speaks 2259 \(1\.26\.70\)/)
   })
 })

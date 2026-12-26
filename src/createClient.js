@@ -10,7 +10,7 @@ const { captureConnections, getMyXuid, pickSessionXuid, captureSessionNonce } = 
 const { createAuthflow } = require('./auth')
 const { ensureIPv4 } = require('./network')
 const { installXboxGuards } = require('./xboxCompat')
-const { pickHandle } = require('./room/discover')
+const { pickHandle, describeNoRoom } = require('./room/discover')
 const {
   normalizeClientOptions,
   pickVersionFromServerInfo,
@@ -61,8 +61,12 @@ function resolveRoom (options) {
         pickSession: handles => {
           const found = pickHandle(handles, { hostName, version })
           if (!found) {
-            throw new Error(`no joinable room hosted by "${hostName}" — outside your ` +
-              'people graph, invite_only, protocol mismatch, or already full')
+            const reasons = describeNoRoom(handles, { hostName, version })
+            const detail = reasons.length > 0
+              ? `found ${reasons.length} session(s) for that host, none joinable: ${reasons.join('; ')}`
+              : 'no session for that host is visible in the account\'s activity handles — the room ' +
+                'is closed, invite-only, or the host is outside the bot\'s friends list'
+            throw new Error(`no joinable room hosted by "${hostName}" — ${detail}`)
           }
           return { sessionRef: { name: found.sessionName } }
         }
