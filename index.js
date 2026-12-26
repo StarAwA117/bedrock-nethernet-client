@@ -1,4 +1,11 @@
 'use strict'
+// Copyright (C) 2026 StarAwA117
+//
+// This file is part of bedrock-nethernet-client, free software under the GNU General Public
+// License v3.0 or later; see LICENSE. It is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+// PARTICULAR PURPOSE.
+//
 // NetherNet client for Minecraft Bedrock Edition, built on `bedrock-protocol`.
 //
 // Join Xbox Live rooms over session signalling (reverse-engineered): activity-handle
