@@ -97,7 +97,8 @@ class HttpSignalingServer {
         res.end(answer)
       } catch (error) {
         debug('offer handling failed:', error.message)
-        res.writeHead(500, { 'content-type': 'text/plain' })
+        const status = Number(error?.statusCode) || 500
+        res.writeHead(status, { 'content-type': 'text/plain' })
         res.end(String(error.message ?? error))
       }
       return

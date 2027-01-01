@@ -86,6 +86,7 @@ a modern client talks NetherNet over HTTP signalling.
 ## Next
 
 - [Client.md](Client.md) — every option, events, sending packets
+- [Server.md](Server.md) — HTTP signalling server, LAN discovery, Xbox Live rooms
 - [Relay.md](Relay.md) — routing rules, rewriting traffic, buffering
 - [Troubleshooting.md](Troubleshooting.md) — what a failure looks like
 ## A client that stays out of the way

@@ -43,6 +43,9 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
 - **`Relay`** — bedrock-protocol's relay with a room-capable upstream. `clientbound` and
   `serverbound` hooks can read and rewrite packets in both directions; untouched packets are
   forwarded as their original bytes.
+- **`Server` / `createServer`** — bedrock-protocol's server API on NetherNet: traditional
+  IP:port over HTTP signalling, optional LAN UDP discovery, or Xbox Live room hosting with
+  invite-only / friends-only / friends-of-friends visibility.
 - **`Client`** — the underlying class, if you want to drive it yourself.
 
 ## Documentation
@@ -52,6 +55,7 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
 | [wiki/Getting-started.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Getting-started.md) | install, credentials, first join, first relay |
 | [wiki/Client.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Client.md) | every `createClient` option, events, sending packets |
 | [wiki/Relay.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Relay.md) | relay topology, packet routing rules, rewriting traffic |
+| [wiki/Server.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Server.md) | HTTP signalling server, optional LAN discovery, Xbox Live room hosting |
 | [wiki/Protocol.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Protocol.md) | how NetherNet works: signalling, identity, nonce, ICE |
 | [wiki/Troubleshooting.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Troubleshooting.md) | what each failure looks like and what causes it |
 | [wiki/Using-as-a-dependency.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Using-as-a-dependency.md) | consuming the repository directly, `npm link`, layout |
@@ -59,8 +63,10 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
 ## Examples
 
 ```bash
-node examples/client.js   # join a room, print what the server sends
-node examples/relay.js    # listen on 19132 and forward into a room
+node examples/client.js        # join a room, print what the server sends
+node examples/relay.js         # listen on 19132 and forward into a room
+node examples/server-http.js   # traditional server over HTTP signalling (IP:port)
+node examples/server-xbox.js   # host an Xbox Live room
 ```
 
 Both read their room from the top of the file; change it to a room you can join.

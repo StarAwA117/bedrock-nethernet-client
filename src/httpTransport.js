@@ -23,6 +23,7 @@ const { randomUUID } = require('node:crypto')
 const path = require('node:path')
 const { HttpSignalingServer } = require('./httpSignaling')
 const { loadIdentity, buildIdentityAttribute, withIdentity } = require('./serverIdentity')
+const { validateOfferIdentity } = require('./offerIdentity')
 
 class HttpSignalingTransport {
   /**
@@ -124,6 +125,7 @@ class HttpSignalingTransport {
 
   /** Turn the client's offer into an answer with our identity assertion. */
   async #answer (offerSdp, clientNetworkId) {
+    await this.#verifyOffer(offerSdp)
     const signal = {
       type: SignalType.ConnectRequest,
       connectionId: BigInt('0x' + randomUUID().replace(/-/g, '').slice(0, 15)),
@@ -157,6 +159,27 @@ class HttpSignalingTransport {
       issuer: this.options?.issuer
     })
     return withIdentity(answerSdp, attribute)
+  }
+
+  async #verifyOffer (sdp) {
+    const policy = this.options.verifyOfferIdentity
+    if (!policy) return null
+    if (typeof policy === 'function') {
+      const result = await policy(sdp)
+      if (result === false) {
+        const error = new Error('client offer rejected')
+        error.statusCode = 403
+        throw error
+      }
+      return result
+    }
+    const result = await validateOfferIdentity(sdp, typeof policy === 'object' ? policy : {})
+    if (!result.ok) {
+      const error = new Error(`client identity rejected: ${result.reason}`)
+      error.statusCode = 403
+      throw error
+    }
+    return result
   }
 
   async listen () {

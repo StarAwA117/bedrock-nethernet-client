@@ -15,6 +15,7 @@ const { ensureIPv4 } = require('./network')
 const { createAuthflow } = require('./auth')
 const { HostSignal } = require('./room/hostSignal')
 const { loadIdentity, buildIdentityAttribute, withIdentity } = require('./serverIdentity')
+const { validateOfferIdentity } = require('./offerIdentity')
 
 const WEBRTC_BACKEND = 'wrtc'
 
@@ -239,6 +240,10 @@ class XboxSignalingTransport {
     try {
       switch (signal.type) {
         case SignalType.ConnectRequest:
+          if (!(await this.#verifyOffer(signal.data))) {
+            respond(new (require('nethernet').SignalStructure)(SignalType.ConnectError, signal.connectionId, '37', signal.networkId))
+            return
+          }
           await transport.handleOffer(signal, respond, signallingCredentials(this.signaling))
           break
         case SignalType.CandidateAdd:
@@ -251,6 +256,18 @@ class XboxSignalingTransport {
     } catch (error) {
       debug('host signal failed: %s', error.message)
     }
+  }
+
+  async #verifyOffer (sdp) {
+    const policy = this.options.verifyOfferIdentity
+    if (!policy) return true
+    if (typeof policy === 'function') {
+      const result = await policy(sdp)
+      return result !== false
+    }
+    const result = await validateOfferIdentity(sdp, typeof policy === 'object' ? policy : {})
+    if (!result.ok) debug('client offer identity rejected: %s', result.reason)
+    return result.ok
   }
 
   #onMemberJoin (member) {

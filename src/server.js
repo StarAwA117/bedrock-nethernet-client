@@ -111,10 +111,29 @@ class NetherNetServer extends UpstreamServer {
   }
 
   async listen () {
+    if (this.transport) return this.transport.bound ?? { host: this.options.host, port: this.options.port }
     const result = await super.listen()
     const bound = this.transport?.bound
     if (bound) return bound
     return result
+  }
+
+  async _close (disconnectReason = 'Server closed') {
+    if (this._closedCleanup) return
+    this._closedCleanup = true
+    clearInterval(this.serverTimer)
+    try {
+      this.emit('close', disconnectReason)
+      for (const client of Object.values(this.clients)) {
+        try { client.disconnect(disconnectReason) } catch { /* ignore */ }
+      }
+    } finally {
+      this.clients = {}
+      this.clientCount = 0
+      await new Promise(resolve => setTimeout(resolve, 60))
+      await this._listenPromise?.catch(() => {})
+      try { await this.transport?.close?.() } catch { /* ignore */ }
+    }
   }
 }
 
