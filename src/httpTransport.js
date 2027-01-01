@@ -25,7 +25,11 @@ const { HttpSignalingServer } = require('./httpSignaling')
 const { loadIdentity, buildIdentityAttribute, withIdentity } = require('./serverIdentity')
 
 class HttpSignalingTransport {
-  constructor (options = {}) {
+  /**
+   * @param {object} options passed by bedrock-protocol Server.listen(): `{host, port, ...nethernet, maxPlayers}`
+   * @param {object} [server] bedrock-protocol Server instance (second argument)
+   */
+  constructor (options = {}, server = null) {
     this.onOpenConnection = () => { }
     this.onCloseConnection = () => { }
     this.onEncapsulated = () => { }
@@ -33,8 +37,11 @@ class HttpSignalingTransport {
     this.onClose = () => { }
 
     this.options = options
-    const { networkId, version, port, host } = options
+    this.server = server || null
+    this.bound = null
+    const { networkId, port, host } = options
     if (!networkId) throw new TypeError('HttpSignalingTransport requires a networkId')
+    this.lan = options.lan === true
 
     // The identity must not depend on the working directory: over plaintext HTTP the client pins
     // this public key (TOFU) and silently refuses any connection that presents a different one,
@@ -86,17 +93,33 @@ class HttpSignalingTransport {
       host: host === '0.0.0.0' ? '0.0.0.0' : host,
       port,
       networkId,
-      getInfo: () => ({
-        name: options.motd ?? 'nethernet-relay',
-        protocol: options.protocol,
-        version,
-        level: options.levelName ?? 'relay',
-        players: 0,
-        maxPlayers: options.maxPlayers ?? 10,
-        gameType: 0
-      }),
+      getInfo: () => this.#serverInfo(),
       onOffer: ({ sdp, clientNetworkId }) => this.#answer(sdp, clientNetworkId)
     })
+  }
+
+  /** Values returned by GET /v1/join, reflecting the live Server advertisement when present. */
+  #serverInfo () {
+    const options = this.options
+    const server = this.server
+    const ad = server?.getAdvertisement?.()
+    const custom = typeof options.getInfo === 'function' ? options.getInfo() : {}
+    return {
+      name: custom.name ?? ad?.motd ?? options.motd ?? 'nethernet server',
+      protocol: custom.protocol ?? ad?.protocol ?? options.protocol ?? server?.options?.protocolVersion,
+      version: custom.version ?? ad?.gameVersion ?? options.version ?? server?.options?.version ?? '',
+      level: custom.level ?? ad?.levelName ?? options.levelName ?? 'world',
+      players: custom.players ?? ad?.playerCount ?? server?.clientCount ?? 0,
+      maxPlayers: custom.maxPlayers ?? ad?.playersMax ?? options.maxPlayers ?? server?.options?.maxPlayers ?? 10,
+      gameType: custom.gameType ?? ad?.gamemodeId ?? options.gameType ?? 0
+    }
+  }
+
+  /** Advertisement buffer for optional LAN UDP discovery (v7 layout by default). */
+  #advertisementBuffer () {
+    const ad = this.server?.getAdvertisement?.()
+    if (!ad) return null
+    return typeof ad.toBuffer === 'function' ? ad.toBuffer() : null
   }
 
   /** Turn the client's offer into an answer with our identity assertion. */
@@ -138,17 +161,29 @@ class HttpSignalingTransport {
 
   async listen () {
     const bound = await this.http.listen()
+    this.bound = bound
+    if (this.lan) {
+      const ad = this.#advertisementBuffer()
+      if (ad) this.nethernet.setAdvertisement(ad)
+      await this.nethernet.listen()
+      debug(`LAN UDP discovery on 7551 (networkId=${this.nethernet.networkId})`)
+    }
     debug(`HTTP signalling on ${bound.host}:${bound.port} (GET /v1/join, POST /v1/join/{id})`)
     return bound
   }
 
   close () {
-    try { this.nethernet.close?.() } catch { /* already closed */ }
+    try { this.nethernet.close?.('transport closed') } catch { /* already closed */ }
     return this.http.close()
   }
 
-  // Nothing is broadcast: the game finds us by the address it dialled.
-  updateAdvertisement () { }
+  updateAdvertisement () {
+    if (!this.lan) return
+    const ad = this.#advertisementBuffer()
+    if (ad) {
+      try { this.nethernet.setAdvertisement(ad) } catch { /* closed */ }
+    }
+  }
 }
 
 module.exports = { HttpSignalingTransport }

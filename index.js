@@ -20,10 +20,14 @@
 const { NetherNetClient: Client } = require('./src/client')
 const { createClient } = require('./src/createClient')
 const { NetherNetRelay: Relay } = require('./src/relay')
+const { NetherNetServer: Server } = require('./src/server')
+const { createServer } = require('./src/createServer')
 
 module.exports = {
   // Entry points — same shape as bedrock-protocol
   Client,
   createClient,
-  Relay
+  Relay,
+  Server,
+  createServer
 }
