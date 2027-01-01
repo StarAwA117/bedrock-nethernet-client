@@ -16,6 +16,7 @@ const server = createServer({
   motd: { motd: 'NetherNet Server', levelName: 'My World' },
   maxPlayers: 8,
   gamemode: 'survival',
+  minimalWorld: true, // optional: resource packs + minimal void start_game (no chunks)
   // nethernet: { lan: true }  // optional: also advertise on UDP 7551 for LAN discovery
 })
 

@@ -16,6 +16,7 @@ const { Server: UpstreamServer } = require('bedrock-protocol')
 const { HttpSignalingTransport } = require('./httpTransport')
 const { XboxSignalingTransport } = require('./xboxTransport')
 const { NethernetServerAdvertisement } = require('bedrock-protocol/src/nethernet/advertisement')
+const { attachMinimalWorld } = require('./minimalWorld')
 
 function randomNetworkId () {
   return BigInt('0x' + randomBytes(8).toString('hex'))
@@ -70,6 +71,7 @@ class NetherNetServer extends UpstreamServer {
     }
     this.advertisement.playersMax = this.options.maxPlayers
     this.advertisement.gameVersion = this.options.version
+    if (this.options.minimalWorld) attachMinimalWorld(this, typeof this.options.minimalWorld === 'object' ? this.options.minimalWorld : {})
   }
 
   /** Advertised room name (custom host name), kept in sync with the Server advertisement. */

@@ -44,9 +44,11 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `nethernet.identityDomain` | `nethernet-server` | `idp.domain` in the SDP answer |
 | `nethernet.verifyOfferIdentity` | `false` | validate the client's `a=identity` assertion (`true` or a custom function) |
 | `nethernet.lan` | `false` | also answer UDP 7551 LAN discovery requests |
+| `minimalWorld` | `false` | optional bootstrap: answer resource packs and send a mostly-empty `start_game` (void world; no chunks) |
 
 Keep `nethernet-identity.pem` stable: over plaintext HTTP the game pins the public key (TOFU), so
-changing it prompts every player again.
+changing it prompts every player again. `minimalWorld: true` is only a login/world bootstrap for
+custom servers; a world provider or [Relay](Relay.md) should replace it for real gameplay.
 
 ## Xbox Live room (`nethernet.signalling: 'services'`)
 
