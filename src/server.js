@@ -11,23 +11,15 @@
 // Everything below the transport (login, encryption stack, Player, serializer, packets,
 // events) is upstream bedrock-protocol Server, so existing servers keep working.
 
-const { randomBytes } = require('node:crypto')
 const { Server: UpstreamServer } = require('bedrock-protocol')
+const { getRandomUint64 } = require('bedrock-protocol/src/datatypes/util')
 const { HttpSignalingTransport } = require('./httpTransport')
 const { XboxSignalingTransport } = require('./xboxTransport')
 const { NethernetServerAdvertisement } = require('bedrock-protocol/src/nethernet/advertisement')
 const { attachMinimalWorld } = require('./minimalWorld')
-
-function randomNetworkId () {
-  return BigInt('0x' + randomBytes(8).toString('hex'))
-}
-
-const GAMEMODE_IDS = {
-  survival: 0,
-  creative: 1,
-  adventure: 2,
-  spectator: 6
-}
+const { createLoginVerifier } = require('bedrock-protocol/src/auth/loginVerifier')
+const { verifyOidcToken } = require('./oidcRobust')
+const { normalizeGamemode, gamemodeId, difficultyId, normalizePermissionLevel } = require('./serverOptions')
 
 class NetherNetServer extends UpstreamServer {
   /**
@@ -47,41 +39,65 @@ class NetherNetServer extends UpstreamServer {
 
     this.options.host ??= '0.0.0.0'
     this.options.port ??= 19132
-    this.options.nethernet.networkId ??= randomNetworkId()
+    this.options.nethernet.networkId ??= getRandomUint64()
     const signalling = String(this.options.nethernet.signalling ?? 'http').toLowerCase()
     this.signalling = signalling === 'services' || signalling === 'xbox' ? 'services' : 'http'
     this.transportServer = this.signalling === 'services' ? XboxSignalingTransport : HttpSignalingTransport
 
-    // Advertisement defaults: motd may be a string or an object like RakNet's ServerAdvertisement.
+    // Upstream advertisement defaults, plus the room/world aliases this package documents.
     const motd = this.options.motd
     if (motd && typeof motd === 'object') {
       if (motd.motd != null) this.advertisement.motd = String(motd.motd)
       if (motd.levelName != null) this.advertisement.levelName = String(motd.levelName)
     }
-    if (this.options.hostName != null && (motd == null || typeof motd === 'string')) {
+    if (this.options.hostName != null && this.advertisement.motd === 'Bedrock Protocol Server') {
       this.advertisement.motd = String(this.options.hostName)
     }
     if (this.options.worldName != null) this.advertisement.levelName = String(this.options.worldName)
     if (this.options.levelName != null) this.advertisement.levelName = String(this.options.levelName)
-    if (this.options.gamemode != null) {
-      const id = typeof this.options.gamemode === 'number'
-        ? this.options.gamemode
-        : GAMEMODE_IDS[String(this.options.gamemode).toLowerCase()]
-      if (id != null) this.advertisement.gamemodeId = id
+    if (this.options.gamemode != null || this.options.gamemodeId != null) {
+      this.advertisement.gamemodeId = this.options.gamemodeId != null
+        ? Number(this.options.gamemodeId)
+        : gamemodeId(this.options.gamemode, this.advertisement.gamemodeId ?? 0)
+    }
+    if (this.options.hardcore != null || this.options.isHardcore != null) {
+      this.advertisement.hardcore = Boolean(this.options.hardcore ?? this.options.isHardcore)
+    }
+    if (this.options.editorWorld != null || this.options.isEditorWorld != null) {
+      this.advertisement.isEditorWorld = Boolean(this.options.editorWorld ?? this.options.isEditorWorld)
     }
     this.advertisement.playersMax = this.options.maxPlayers
     this.advertisement.gameVersion = this.options.version
+    if (Object.prototype.hasOwnProperty.call(this.options, 'conLog')) {
+      this.conLog = this.options.conLog ?? (() => {})
+    }
     if (this.options.minimalWorld) attachMinimalWorld(this, typeof this.options.minimalWorld === 'object' ? this.options.minimalWorld : {})
+
+    // Normalized vanilla-style options shared with the transports and minimalWorld.
+    this.options.gamemode = normalizeGamemode(this.options.gamemode)
+    this.options.difficulty = difficultyId(this.options.difficulty)
+    this.options.permissionLevel = normalizePermissionLevel(this.options.permissionLevel)
+    this.options.levelName = this.options.levelName ?? this.options.worldName ?? this.advertisement.levelName
+    this.options.worldName = this.options.worldName ?? this.options.levelName
+    this.options.hostName = this.options.hostName ?? this.advertisement.motd
+
+    // Replace upstream's single-address OIDC verifier with one that races all IPv4 A records.
+    // Otherwise a dead Azure Front Door IP turns a perfectly valid game login into
+    // "Server authentication error" on flaky networks.
+    const verifier = createLoginVerifier(this.options, { verifyOidcToken })
+    this.on('connect', player => {
+      player.verifyLogin = envelope => verifier.verifyLogin(envelope)
+    })
   }
 
-  /** Advertised room name (custom host name), kept in sync with the Server advertisement. */
+  /** Room host name (configured `hostName` or the advertised name). */
   get hostName () {
-    return this.advertisement.motd
+    return this.options.hostName
   }
 
-  /** Advertised world name. */
+  /** World/level name. */
   get worldName () {
-    return this.advertisement.levelName
+    return this.options.worldName
   }
 
   /** Xbox Live session name (null in HTTP signaling mode or before listen completes). */
@@ -112,12 +128,20 @@ class NetherNetServer extends UpstreamServer {
     return next
   }
 
-  async listen () {
-    if (this.transport) return this.transport.bound ?? { host: this.options.host, port: this.options.port }
-    const result = await super.listen()
-    const bound = this.transport?.bound
-    if (bound) return bound
-    return result
+  listen () {
+    if (this._closed) return Promise.resolve(undefined)
+    if (this._netherStartPromise) return this._netherStartPromise
+    this._netherStartPromise = (async () => {
+      if (this.transport) return this.transport.bound ?? { host: this.options.host, port: this.options.port }
+      const result = await super.listen()
+      const bound = this.transport?.bound
+      if (bound) return bound
+      return result
+    })().catch(error => {
+      this._netherStartPromise = null
+      throw error
+    })
+    return this._netherStartPromise
   }
 
   async _close (disconnectReason = 'Server closed') {
@@ -139,4 +163,4 @@ class NetherNetServer extends UpstreamServer {
   }
 }
 
-module.exports = { NetherNetServer, randomNetworkId, NethernetServerAdvertisement }
+module.exports = { NetherNetServer, NethernetServerAdvertisement }

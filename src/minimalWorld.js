@@ -3,7 +3,7 @@
 // start_game so a vanilla client can get past login into a void world. No terrain/chunks are
 // generated; a full world provider or Relay should replace this.
 
-const { randomUUID } = require('node:crypto')
+const { normalizeGamemode, difficultyId, normalizePermissionLevel } = require('./serverOptions')
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000'
 
@@ -29,35 +29,32 @@ function resourcePackStack (version) {
   }
 }
 
-function gamemodeName (value) {
-  const map = { 0: 'survival', 1: 'creative', 2: 'adventure', 6: 'spectator' }
-  if (typeof value === 'number') return map[value] ?? 'survival'
-  const text = String(value ?? 'survival').toLowerCase()
-  return ['survival', 'creative', 'adventure', 'spectator'].includes(text) ? text : 'survival'
-}
-
 function buildStartGame (params = {}) {
   const version = String(params.version ?? '1.26.70')
-  const gameMode = gamemodeName(params.gamemode)
+  const gameMode = normalizeGamemode(params.gamemode)
   const runtimeId = params.runtimeEntityId ?? params.entityId ?? 1n
   const entityId = params.entityId ?? runtimeId
-  const position = params.position ?? { x: 0.5, y: 64, z: 0.5 }
+  const position = params.position ?? params.spawnPosition ?? { x: 0.5, y: 64, z: 0.5 }
+  const spawnPosition = params.spawnPosition ?? { x: Math.floor(position.x), y: Math.floor(position.y), z: Math.floor(position.z) }
+  let seed = 0n
+  try { seed = BigInt(params.seed ?? 0) } catch { seed = 0n }
+  const levelName = String(params.worldName ?? params.levelName ?? 'Bedrock level')
   return {
     entity_id: BigInt(entityId),
     runtime_entity_id: BigInt(runtimeId),
     player_gamemode: gameMode,
     player_position: { x: Number(position.x), y: Number(position.y), z: Number(position.z) },
     rotation: { x: 0, z: 0 },
-    seed: 0n,
+    seed,
     biome_type: 0,
     biome_name: 'plains',
     dimension: 'overworld',
     generator: 1,
     world_gamemode: gameMode,
-    hardcore: false,
-    difficulty: 1,
-    spawn_position: { x: 0, y: 64, z: 0 },
-    achievements_disabled: true,
+    hardcore: Boolean(params.hardcore ?? params.isHardcore),
+    difficulty: difficultyId(params.difficulty),
+    spawn_position: { x: Math.floor(Number(spawnPosition.x) || 0), y: Math.floor(Number(spawnPosition.y) || 0), z: Math.floor(Number(spawnPosition.z) || 0) },
+    achievements_disabled: params.achievementsDisabled == null ? true : Boolean(params.achievementsDisabled),
     editor_world_type: 'not_editor',
     created_in_editor: false,
     exported_from_editor: false,
@@ -69,19 +66,19 @@ function buildStartGame (params = {}) {
     rain_level: 0,
     lightning_level: 0,
     has_confirmed_platform_locked_content: false,
-    is_multiplayer: true,
-    broadcast_to_lan: params.lan === true,
+    is_multiplayer: params.multiplayer == null ? true : Boolean(params.multiplayer),
+    broadcast_to_lan: Boolean(params.broadcastToLan ?? params.lan),
     xbox_live_broadcast_mode: 0,
     platform_broadcast_mode: 0,
-    enable_commands: true,
+    enable_commands: params.enableCommands == null ? true : Boolean(params.enableCommands),
     is_texturepacks_required: false,
     gamerules: [],
     experiments: [],
     experiments_previously_used: false,
     bonus_chest: false,
     map_enabled: false,
-    permission_level: params.permissionLevel ?? 'member',
-    server_chunk_tick_range: 4,
+    permission_level: normalizePermissionLevel(params.permissionLevel),
+    server_chunk_tick_range: Number(params.serverChunkTickRange ?? 4),
     has_locked_behavior_pack: false,
     has_locked_resource_pack: false,
     is_from_locked_world_template: false,
@@ -102,8 +99,8 @@ function buildStartGame (params = {}) {
     disable_player_interactions: false,
     server_editor_connection_policy: 0,
     allow_anonymous_block_drops_in_editor_worlds: false,
-    level_id: String(params.levelId ?? params.worldName ?? 'Bedrock level'),
-    world_name: String(params.worldName ?? 'Bedrock level'),
+    level_id: String(params.levelId ?? levelName),
+    world_name: levelName,
     premium_world_template_id: '',
     is_trial: false,
     rewind_history_size: 0,
@@ -156,18 +153,28 @@ function attachMinimalWorld (server, options = {}) {
       }
       if (state.stage === 2) {
         state.stage = 3
+        const serverOptions = server.options ?? {}
         const ad = server.advertisement ?? {}
         player.write('start_game', buildStartGame({
-          version: server.options?.version,
+          version: serverOptions.version,
           entityId: player.entityId,
           runtimeEntityId: player.runtimeEntityId,
           ownerId: player.profile?.xuid,
-          worldName: ad.levelName ?? server.options?.worldName ?? 'Bedrock level',
-          gamemode: options.gamemode ?? server.options?.gamemode ?? ad.gamemodeId,
-          permissionLevel: options.permissionLevel ?? 'member',
+          worldName: options.worldName ?? ad.levelName ?? serverOptions.worldName ?? 'Bedrock level',
+          levelId: options.levelId ?? serverOptions.levelId,
+          gamemode: options.gamemode ?? serverOptions.gamemode ?? ad.gamemodeId,
+          difficulty: options.difficulty ?? serverOptions.difficulty,
+          hardcore: options.hardcore ?? options.isHardcore ?? serverOptions.hardcore ?? serverOptions.isHardcore,
+          seed: options.seed ?? serverOptions.seed,
+          spawnPosition: options.spawnPosition ?? serverOptions.spawnPosition,
+          enableCommands: options.enableCommands ?? serverOptions.enableCommands,
+          achievementsDisabled: options.achievementsDisabled ?? serverOptions.achievementsDisabled,
+          broadcastToLan: options.broadcastToLan ?? serverOptions.broadcastToLan,
+          permissionLevel: options.permissionLevel ?? serverOptions.permissionLevel ?? 'member',
+          serverChunkTickRange: options.serverChunkTickRange ?? serverOptions.serverChunkTickRange,
           position: options.position
         }))
-        player.write('chunk_radius_update', { chunk_radius: 4 })
+        player.write('chunk_radius_update', { chunk_radius: Number(options.chunkRadius ?? serverOptions.chunkRadius ?? 4) })
       }
     })
   })
@@ -179,6 +186,5 @@ module.exports = {
   buildStartGame,
   resourcePacksInfo,
   resourcePackStack,
-  ZERO_UUID,
-  randomUUID
+  ZERO_UUID
 }

@@ -45,7 +45,8 @@ Node 20+. Authentication is online-only; `offline: true` is rejected and Realms 
   forwarded as their original bytes.
 - **`Server` / `createServer`** — bedrock-protocol's server API on NetherNet: traditional
   IP:port over HTTP signalling, optional LAN UDP discovery, or Xbox Live room hosting with
-  invite-only / friends-only / friends-of-friends visibility.
+  invite-only / friends-only / friends-of-friends visibility; vanilla world options (gamemode,
+  difficulty, hardcore, seed, spawn, commands, permissions, …) and optional minimal world flow.
 - **`Client`** — the underlying class, if you want to drive it yourself.
 
 ## Documentation

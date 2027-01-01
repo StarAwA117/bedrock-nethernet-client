@@ -1,47 +1,29 @@
 'use strict'
-
-// The native libwebrtc backend is the only one used: its SCTP handles the room's multi-megabyte
-// opening burst, which is where the pure-JS stack fell over.
-const WEBRTC_BACKEND = 'wrtc'
-
-const debug = require('debug')('nethernet-client:transport')
-
 /**
- * bedrock-protocol transport backed by NetherNet **HTTP signalling** — how a 1.26.60 client
+ * bedrock-protocol transport backed by NetherNet **HTTP signalling** — how a 1.26.60+ client
  * reaches a server entered as `IP:port`.
- *
- * `Server.listen()` builds `new this.transportServer({host, port, ...}, this)` and then assigns
- * the `onOpenConnection` / `onCloseConnection` / `onEncapsulated` / `onError` / `onClose` callbacks,
- * so this class only forwards events of the underlying `nethernet` Server.
  *
  * Flow per the onboarding guide: the game GETs `/v1/join` for server info, then POSTs its full
  * SDP offer (all ICE candidates) to `/v1/join/{clientNetworkId}` and expects our answer — with a
  * session-level `a=identity` assertion, or it refuses the connection.
  */
-const { Server, SignalType } = require('nethernet')
+const { SignalType } = require('nethernet')
 const { randomUUID } = require('node:crypto')
 const path = require('node:path')
+const debug = require('debug')('nethernet-client:transport')
 const { HttpSignalingServer } = require('./httpSignaling')
-const { loadIdentity, buildIdentityAttribute, withIdentity } = require('./serverIdentity')
-const { validateOfferIdentity } = require('./offerIdentity')
+const { loadIdentity, applyAnswerIdentity } = require('./serverIdentity')
+const { verifyOfferPolicy } = require('./offerIdentity')
+const { NethernetTransportBase } = require('./transportBase')
 
-class HttpSignalingTransport {
+class HttpSignalingTransport extends NethernetTransportBase {
   /**
    * @param {object} options passed by bedrock-protocol Server.listen(): `{host, port, ...nethernet, maxPlayers}`
    * @param {object} [server] bedrock-protocol Server instance (second argument)
    */
   constructor (options = {}, server = null) {
-    this.onOpenConnection = () => { }
-    this.onCloseConnection = () => { }
-    this.onEncapsulated = () => { }
-    this.onError = () => { }
-    this.onClose = () => { }
-
-    this.options = options
-    this.server = server || null
-    this.bound = null
-    const { networkId, port, host } = options
-    if (!networkId) throw new TypeError('HttpSignalingTransport requires a networkId')
+    super(options, server)
+    const { port, host } = options
     this.lan = options.lan === true
 
     // The identity must not depend on the working directory: over plaintext HTTP the client pins
@@ -52,48 +34,11 @@ class HttpSignalingTransport {
       : (options.identityFile ?? path.join(__dirname, '..', 'nethernet-identity.pem'))
     this.identity = loadIdentity(identityFile)
     if (identityFile) debug(`server identity: ${identityFile}`)
-    this.nethernet = new Server({
-      networkId: BigInt(networkId),
-      webrtcBackend: WEBRTC_BACKEND
-    })
-    this.nethernet.on('error', error => this.onError(error))
-    this.nethernet.on('openConnection', connection => {
-      // bedrock's Server sends through `connection.sendReliable`, which `nethernet`'s own
-      // Connection does not define — upstream's NethernetServer adds exactly this alias. Without
-      // it every server-side packet (network_settings first) is undeliverable and the client
-      // waits forever on "connecting to multiplayer".
-      if (typeof connection.sendReliable !== 'function') {
-        // Write straight through: the connection is only usable after its data channels are open,
-        // and every packet from network_settings onwards must reach the game immediately. (A
-        // pacing queue used to sit here and could swallow that first burst.)
-        let sendFailures = 0
-        connection.sendReliable = buffer => {
-          try {
-            connection.send(buffer)
-            sendFailures = 0
-          } catch (error) {
-            sendFailures++
-            debug('downstream send failed (%dB): %s', buffer.length, error.message)
-            if (sendFailures >= 3) {
-              // The channel is gone for good; forwarding more only wastes CPU and hides the fact
-              // that this player is dead.
-              try { connection.close?.('send failed') } catch { /* already closed */ }
-            }
-          }
-        }
-      }
-      this.onOpenConnection(connection)
-    })
-    this.nethernet.on('closeConnection', (address, reason) => {
-      debug(`downstream connection closed by peer: ${reason ?? '(no reason)'}`)
-      this.onCloseConnection({ address }, reason)
-    })
-    this.nethernet.on('encapsulated', (data, address) => this.onEncapsulated(data, address))
 
     this.http = new HttpSignalingServer({
       host: host === '0.0.0.0' ? '0.0.0.0' : host,
       port,
-      networkId,
+      networkId: String(this.networkId),
       getInfo: () => this.#serverInfo(),
       onOffer: ({ sdp, clientNetworkId }) => this.#answer(sdp, clientNetworkId)
     })
@@ -109,7 +54,7 @@ class HttpSignalingTransport {
       name: custom.name ?? ad?.motd ?? options.motd ?? 'nethernet server',
       protocol: custom.protocol ?? ad?.protocol ?? options.protocol ?? server?.options?.protocolVersion,
       version: custom.version ?? ad?.gameVersion ?? options.version ?? server?.options?.version ?? '',
-      level: custom.level ?? ad?.levelName ?? options.levelName ?? 'world',
+      level: custom.level ?? ad?.levelName ?? options.levelName ?? options.worldName ?? 'world',
       players: custom.players ?? ad?.playerCount ?? server?.clientCount ?? 0,
       maxPlayers: custom.maxPlayers ?? ad?.playersMax ?? options.maxPlayers ?? server?.options?.maxPlayers ?? 10,
       gameType: custom.gameType ?? ad?.gamemodeId ?? options.gameType ?? 0
@@ -154,26 +99,14 @@ class HttpSignalingTransport {
         .catch(error => done(null, error))
     })
 
-    const attribute = buildIdentityAttribute(this.identity, answerSdp, {
-      domain: this.options?.domain ?? 'nethernet-relay',
+    return applyAnswerIdentity(this.identity, answerSdp, {
+      domain: this.options?.domain ?? this.options?.identityDomain ?? 'nethernet-server',
       issuer: this.options?.issuer
     })
-    return withIdentity(answerSdp, attribute)
   }
 
   async #verifyOffer (sdp) {
-    const policy = this.options.verifyOfferIdentity
-    if (!policy) return null
-    if (typeof policy === 'function') {
-      const result = await policy(sdp)
-      if (result === false) {
-        const error = new Error('client offer rejected')
-        error.statusCode = 403
-        throw error
-      }
-      return result
-    }
-    const result = await validateOfferIdentity(sdp, typeof policy === 'object' ? policy : {})
+    const result = await verifyOfferPolicy(sdp, this.options.verifyOfferIdentity)
     if (!result.ok) {
       const error = new Error(`client identity rejected: ${result.reason}`)
       error.statusCode = 403
@@ -195,9 +128,10 @@ class HttpSignalingTransport {
     return bound
   }
 
-  close () {
-    try { this.nethernet.close?.('transport closed') } catch { /* already closed */ }
-    return this.http.close()
+  async close () {
+    this.closed = true
+    this.closeNethernet('transport closed')
+    await this.http.close()
   }
 
   updateAdvertisement () {

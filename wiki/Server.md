@@ -38,13 +38,34 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `motd` | string or `{ motd, levelName }` | server name and world name |
 | `hostName` / `worldName` | — | aliases for room/world display names |
 | `maxPlayers` | `3` | maximum connected players |
-| `gamemode` | `survival` | `survival` / `creative` / `adventure` / `spectator` |
+| `gamemode` | `survival` | `survival` / `creative` / `adventure` / `spectator` (or numeric id) |
+| `difficulty` | `normal` | `peaceful` / `easy` / `normal` / `hard` (or 0–3) |
+| `hardcore` | `false` | hardcore flag for advertisement/start_game/Xbox world |
+| `seed` | `0` | world seed sent by `minimalWorld` |
+| `spawnPosition` | `{x:0,y:64,z:0}` | initial spawn point |
+| `enableCommands` | `true` | allow commands in minimal world |
+| `achievementsDisabled` | `true` | achievements flag in minimal world |
+| `broadcastToLan` | `false` | LAN broadcast flag in start_game |
+| `levelId` | world name | level id for minimal world / Xbox custom properties |
+| `permissionLevel` | `member` | `visitor` / `member` / `operator` / `custom` |
+| `worldType` | `Survival` | Xbox MPSD `worldType` string |
+| `editorWorld` / `isEditorWorld` | `false` | editor world flag |
+| `onlineCrossPlatformGame` | `true` | Xbox cross-platform flag |
+| `crossPlayDisabled` | `false` | Xbox cross-play disabled flag |
+| `lanGame` | `true` | Xbox LAN game flag |
+| `titleId` / `transportLayer` | `0` / `2` | Xbox custom metadata overrides |
+| `chunkRadius` | `4` | chunk radius packet sent by minimal world |
+| `serverChunkTickRange` | `4` | start_game tick range |
+| `conLog` | upstream debug | optional logger for Server connection events |
 | `nethernet.networkId` | random u64 | NetherNetId of the server |
+| `nethernet.webrtcBackend` | `wrtc` | `wrtc`, `werift` or `auto` |
+| `nethernet.iceServers` | — | optional STUN/TURN list for WebRTC |
+| `nethernet.answerTimeoutMs` | `30000` | SDP answer deadline |
 | `nethernet.identityFile` | `nethernet-identity.pem` | server P-384 key (`false` = ephemeral) |
 | `nethernet.identityDomain` | `nethernet-server` | `idp.domain` in the SDP answer |
-| `nethernet.verifyOfferIdentity` | `false` | validate the client's `a=identity` assertion (`true` or a custom function) |
+| `nethernet.verifyOfferIdentity` | `false` | validate the client's `a=identity` assertion (`true`, object policy or custom function) |
 | `nethernet.lan` | `false` | also answer UDP 7551 LAN discovery requests |
-| `minimalWorld` | `false` | optional bootstrap: answer resource packs and send a mostly-empty `start_game` (void world; no chunks) |
+| `minimalWorld` | `false` | optional bootstrap: answer resource packs and send a mostly-empty `start_game` (void world; no chunks); accepts an object overriding `gamemode`, `difficulty`, `hardcore`, `seed`, `spawnPosition`, `enableCommands`, `achievementsDisabled`, `broadcastToLan`, `levelId`, `permissionLevel`, `chunkRadius`, `serverChunkTickRange` |
 
 Keep `nethernet-identity.pem` stable: over plaintext HTTP the game pins the public key (TOFU), so
 changing it prompts every player again. `minimalWorld: true` is only a login/world bootstrap for
@@ -78,9 +99,11 @@ await server.setJoinability('friends_only')
 | `friends_only` | `friends` | host's friends can see/join |
 | `friends_of_friends` | `fof` | friends and friends-of-friends can see/join (default) |
 
-The host writes `properties.custom.nonces[xuid]` when a member joins (the session nonce the
-client must send in its login), advertises `SupportedConnections[].NetherNetId` and `PmsgId`, and
-injects `a=identity` into its SDP answers.
+The host builds MPSD properties through bedrock-protocol's `createWorldProperties()` and layers the
+NetherNet fields upstream omits: `SupportedConnections[].PmsgId` comes from the `pmid` claim of the
+Minecraft services token (MCToken) — not a random UUID — and `properties.custom.nonces[xuid]` is
+written when each member joins (the session nonce the client sends in its login). SDP answers get
+`a=identity`.
 
 Useful fields after `listen()`:
 

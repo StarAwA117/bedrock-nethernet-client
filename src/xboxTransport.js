@@ -1,134 +1,130 @@
 'use strict'
 // Xbox Live room hosting transport.
 //
-// A host creates an MPSD session, publishes it to activity handles, writes the session nonce
-// for each joining member, and carries WebRTC offers over the Xbox PlayerMessaging signaling
-// WebSocket (HostSignal) into the same nethernet.Server used by the HTTP transport.
+// A host creates an MPSD session (properties built with bedrock-protocol's createWorldProperties),
+// publishes it to activity handles, writes the session nonce for each joining member, and carries
+// WebRTC offers over the Xbox PlayerMessaging signaling WebSocket (HostSignal) into the same
+// nethernet.Server used by the HTTP transport.
 
 const { randomUUID, randomBytes } = require('node:crypto')
 const path = require('node:path')
-const { Server, SignalType } = require('nethernet')
+const { SignalType, SignalStructure } = require('nethernet')
 const { XboxClient } = require('prismarine-xbox-services')
-const { title } = require('bedrock-protocol/src/client/xboxSession')
+const { title, createWorldProperties } = require('bedrock-protocol/src/client/xboxSession')
 const debug = require('debug')('nethernet-client:xbox')
 const { ensureIPv4 } = require('./network')
 const { createAuthflow } = require('./auth')
 const { HostSignal } = require('./room/hostSignal')
-const { loadIdentity, buildIdentityAttribute, withIdentity } = require('./serverIdentity')
-const { validateOfferIdentity } = require('./offerIdentity')
+const { loadIdentity, applyAnswerIdentity } = require('./serverIdentity')
+const { verifyOfferPolicy } = require('./offerIdentity')
+const { NethernetTransportBase } = require('./transportBase')
+const { normalizeGamemode } = require('./serverOptions')
 
-const WEBRTC_BACKEND = 'wrtc'
-
-const JOINABILITY = Object.freeze({
-  invite_only: { joinability: 'invite_only', joinRestriction: 'local', readRestriction: 'local', broadcastSetting: 1 },
-  friends_only: { joinability: 'joinable_by_friends', joinRestriction: 'followed', readRestriction: 'followed', broadcastSetting: 2 },
-  friends_of_friends: { joinability: 'joinable_by_friends', joinRestriction: 'followed', readRestriction: 'followed', broadcastSetting: 3 }
-})
-
+const JOINABILITY_KEYS = new Set(['invite_only', 'friends_only', 'friends_of_friends'])
 const JOINABILITY_ALIASES = {
   private: 'invite_only',
   invite: 'invite_only',
   inviteonly: 'invite_only',
+  invite_only: 'invite_only',
   friends: 'friends_only',
   friendsonly: 'friends_only',
+  friends_only: 'friends_only',
   fof: 'friends_of_friends',
-  friendsoffriends: 'friends_of_friends'
+  friendsoffriends: 'friends_of_friends',
+  friends_of_friends: 'friends_of_friends'
 }
 
 function normalizeJoinability (value, fallback = 'friends_of_friends') {
   const raw = String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_')
   if (!raw) return fallback
-  if (JOINABILITY[raw]) return raw
+  if (JOINABILITY_KEYS.has(raw)) return raw
   const alias = JOINABILITY_ALIASES[raw.replace(/_/g, '')]
-  return alias ?? fallback
+  return alias && JOINABILITY_KEYS.has(alias) ? alias : fallback
 }
 
-/**
- * Build MPSD world properties (session document properties) for a Minecraft room.
- */
-function buildWorldProperties (params) {
-  const config = JOINABILITY[normalizeJoinability(params.joinability)]
-  const version = String(params.version ?? '1.26.70')
-  return {
-    system: {
-      joinRestriction: config.joinRestriction,
-      readRestriction: config.readRestriction,
-      closed: false
-    },
-    custom: {
-      hostName: String(params.hostName ?? 'Bedrock Server'),
-      worldName: String(params.worldName ?? 'Bedrock level'),
-      version,
-      protocol: Number(params.protocol ?? 0),
-      MemberCount: Number(params.memberCount ?? 1),
-      MaxMemberCount: Number(params.maxPlayers ?? 8),
-      Joinability: config.joinability,
-      ownerId: String(params.xuid ?? ''),
-      rakNetGUID: '',
-      worldType: String(params.worldType ?? 'Survival'),
-      BroadcastSetting: config.broadcastSetting,
-      OnlineCrossPlatformGame: true,
-      CrossPlayDisabled: false,
-      TitleId: 0,
-      TransportLayer: 2,
-      LanGame: true,
-      isEditorWorld: false,
-      isHardcore: false,
-      SupportedConnections: [{
-        ConnectionType: 7,
-        HostIpAddress: '',
-        HostPort: 0,
-        NetherNetId: String(params.networkId),
-        PmsgId: String(params.pmsgId)
-      }]
-    }
+/** Extract the host's PlayerMessaging ID (`pmid`) from a Minecraft services MCToken JWT. */
+function pmidFromToken (mcToken) {
+  try {
+    const raw = String(mcToken ?? '').replace(/^MCToken\s+/i, '')
+    const payload = JSON.parse(Buffer.from(raw.split('.')[1] ?? '', 'base64url').toString('utf8'))
+    return typeof payload.pmid === 'string' && payload.pmid.length > 0 ? payload.pmid : null
+  } catch {
+    return null
   }
 }
 
-class XboxSignalingTransport {
-  constructor (options = {}, server = null) {
-    this.onOpenConnection = () => { }
-    this.onCloseConnection = () => { }
-    this.onEncapsulated = () => { }
-    this.onError = () => { }
-    this.onClose = () => { }
+/** Joinability fields as defined by bedrock-protocol's own world-property builder. */
+function joinabilityConfig (joinability) {
+  const key = normalizeJoinability(joinability)
+  const sample = createWorldProperties({ xuid: '0' }, 0n, {
+    hostName: '', name: '', version: '', protocol: 0, memberCount: 0, maxMemberCount: 0
+  }, key)
+  return {
+    key,
+    joinability: sample.custom.Joinability,
+    broadcastSetting: sample.custom.BroadcastSetting,
+    joinRestriction: sample.system.joinRestriction,
+    readRestriction: sample.system.readRestriction
+  }
+}
 
-    this.options = options
-    this.server = server || null
-    this.bound = null
+/**
+ * Build MPSD world properties for a Minecraft room, reusing upstream createWorldProperties()
+ * and layering the fields upstream omits (PmsgId, nonces, optional vanilla world flags).
+ */
+function buildWorldProperties (params = {}) {
+  const key = normalizeJoinability(params.joinability)
+  const props = createWorldProperties(
+    { xuid: String(params.xuid ?? '') },
+    String(params.networkId ?? '0'),
+    {
+      hostName: params.hostName,
+      name: params.worldName,
+      version: params.version,
+      protocol: params.protocol,
+      memberCount: params.memberCount ?? 1,
+      maxMemberCount: params.maxPlayers ?? 8
+    },
+    key
+  )
+  const custom = props.custom
+  const connection = custom.SupportedConnections?.[0]
+  if (connection) {
+    if (params.pmsgId) connection.PmsgId = String(params.pmsgId)
+    if (params.webrtcNetworkId) connection.WebRTCNetworkId = String(params.networkId)
+  }
+  custom.nonces = { ...(params.nonces ?? {}) }
+  if (params.worldType != null) custom.worldType = String(params.worldType)
+  if (params.isHardcore != null) custom.isHardcore = Boolean(params.isHardcore)
+  if (params.isEditorWorld != null) custom.isEditorWorld = Boolean(params.isEditorWorld)
+  if (params.onlineCrossPlatformGame != null) custom.OnlineCrossPlatformGame = Boolean(params.onlineCrossPlatformGame)
+  if (params.crossPlayDisabled != null) custom.CrossPlayDisabled = Boolean(params.crossPlayDisabled)
+  if (params.lanGame != null) custom.LanGame = Boolean(params.lanGame)
+  if (params.titleId != null) custom.TitleId = Number(params.titleId)
+  if (params.transportLayer != null) custom.TransportLayer = Number(params.transportLayer)
+  if (params.levelId != null) custom.levelId = String(params.levelId)
+  return props
+}
+
+class XboxSignalingTransport extends NethernetTransportBase {
+  constructor (options = {}, server = null) {
+    super(options, server)
     this.session = null
     this.signaling = null
     this.started = false
-    this.closed = false
     this.sync = Promise.resolve()
     this.lastMemberCount = null
     this.nonces = new Map()
-    /** @type {object|null} local copy of session properties so concurrent updates merge */
+    this.profile = null
+    this.world = null
     this.properties = null
 
-    const { networkId } = options
-    if (!networkId) throw new TypeError('XboxSignalingTransport requires a networkId')
-    this.networkId = BigInt(networkId)
-    this.pmsgId = options.pmsgId ? String(options.pmsgId) : randomUUID()
+    this.pmsgId = options.pmsgId ? String(options.pmsgId) : null
 
     const identityFile = options.identityFile === false
       ? false
       : (options.identityFile ?? path.join(__dirname, '..', 'nethernet-identity.pem'))
     this.identity = loadIdentity(identityFile)
-
-    this.nethernet = new Server({
-      networkId: this.networkId,
-      webrtcBackend: WEBRTC_BACKEND
-    })
-    this.nethernet.on('error', error => this.onError(error))
-    this.nethernet.on('openConnection', connection => {
-      if (typeof connection.sendReliable !== 'function') {
-        connection.sendReliable = buffer => connection.send(buffer)
-      }
-      this.onOpenConnection(connection)
-    })
-    this.nethernet.on('closeConnection', (address, reason) => this.onCloseConnection({ address }, reason))
-    this.nethernet.on('encapsulated', (data, address) => this.onEncapsulated(data, address))
   }
 
   #authflow () {
@@ -136,6 +132,11 @@ class XboxSignalingTransport {
     const serverOptions = this.server?.options ?? {}
     if (serverOptions.authflow) return serverOptions.authflow
     return createAuthflow({ ...serverOptions, ...this.options })
+  }
+
+  #memberCount () {
+    const members = this.session?.current?.members
+    return members ? Math.max(1, Object.keys(members).length) : 1
   }
 
   async listen () {
@@ -150,6 +151,20 @@ class XboxSignalingTransport {
     this.profile = profile
 
     const options = this.options
+    const version = String(options.version ?? serverOptions.version ?? '1.26.70')
+
+    // PmsgId is the `pmid` claim of the Minecraft services token (MCToken). Clients address
+    // offers to this value; a random UUID would never receive a CONNECTREQUEST.
+    try {
+      const token = await authflow.getMinecraftBedrockServicesToken({ version })
+      const pmid = pmidFromToken(token?.mcToken)
+      if (pmid) this.pmsgId = pmid
+      else debug('Minecraft services token has no pmid claim; falling back to %s', this.pmsgId ?? '(none)')
+    } catch (error) {
+      debug('could not read pmid from services token: %s', error.message)
+    }
+    if (!this.pmsgId) this.pmsgId = randomUUID()
+
     const maxPlayers = Number(options.maxPlayers ?? serverOptions.maxPlayers ?? 8)
     const joinability = normalizeJoinability(options.joinability ?? serverOptions.joinability ?? 'friends_of_friends')
     const hostName = String(options.hostName ?? serverOptions.hostName ??
@@ -157,10 +172,13 @@ class XboxSignalingTransport {
       profile.gamertag)
     const worldName = String(options.worldName ?? serverOptions.worldName ??
       serverOptions.levelName ?? serverOptions.motd?.levelName ?? 'Bedrock level')
-    const version = String(options.version ?? serverOptions.version ?? '1.26.70')
     const protocol = Number(options.protocol ?? serverOptions.protocolVersion ?? 0)
+    const gamemode = normalizeGamemode(options.gamemode ?? serverOptions.gamemode)
+    const hardcore = Boolean(options.hardcore ?? options.isHardcore ?? serverOptions.hardcore ?? serverOptions.isHardcore)
+    const editorWorld = Boolean(options.editorWorld ?? options.isEditorWorld ?? serverOptions.editorWorld ?? serverOptions.isEditorWorld)
+    const hostNonce = randomBytes(8).toString('hex')
 
-    this.world = { hostName, worldName, maxPlayers, joinability, version, protocol }
+    this.world = { hostName, worldName, maxPlayers, joinability, version, protocol, gamemode, hardcore, editorWorld }
     this.maxPlayers = maxPlayers
 
     const properties = buildWorldProperties({
@@ -174,16 +192,28 @@ class XboxSignalingTransport {
       xuid: profile.xuid,
       networkId: this.networkId,
       pmsgId: this.pmsgId,
-      worldType: options.worldType ?? serverOptions.worldType ?? 'Survival'
+      nonces: { [String(profile.xuid)]: hostNonce },
+      worldType: options.worldType ?? serverOptions.worldType,
+      isHardcore: hardcore,
+      isEditorWorld: editorWorld,
+      onlineCrossPlatformGame: options.onlineCrossPlatformGame ?? serverOptions.onlineCrossPlatformGame,
+      crossPlayDisabled: options.crossPlayDisabled ?? serverOptions.crossPlayDisabled,
+      lanGame: options.lanGame ?? serverOptions.lanGame,
+      titleId: options.titleId ?? serverOptions.titleId,
+      transportLayer: options.transportLayer ?? serverOptions.transportLayer,
+      levelId: options.levelId ?? serverOptions.levelId,
+      webrtcNetworkId: options.webrtcNetworkId === true
     })
 
     const session = await xbox.createSession({ properties })
     this.session = session
     this.properties = JSON.parse(JSON.stringify(session.current?.properties ?? properties))
+    this.nonces.set(String(profile.xuid), hostNonce)
     session.on('error', error => { if (!this.closed) this.onError(error) })
     session.on('memberJoin', member => this.#onMemberJoin(member))
     session.on('memberLeave', member => this.#onMemberLeave(member))
     await session.setActivity()
+    debug('Xbox session created: name=%s activity published', session.name)
     if (this.closed) return null
 
     const signalling = new HostSignal(this.networkId, authflow, version, {
@@ -212,7 +242,9 @@ class XboxSignalingTransport {
       sessionName: session.name,
       pmsgId: this.pmsgId,
       networkId: String(this.networkId),
-      joinability
+      joinability,
+      gamemode,
+      maxPlayers
     }
     debug('Xbox room ready: host=%s world=%s session=%s pmsgId=%s joinability=%s',
       hostName, worldName, session.name, this.pmsgId, joinability)
@@ -221,16 +253,16 @@ class XboxSignalingTransport {
 
   async #onSignal (signal) {
     if (this.closed) return
+    debug('host signal received: type=%s connectionId=%s from=%s', signal.type, String(signal.connectionId), signal.networkId)
     const transport = this.nethernet
     const respond = outgoing => {
       if (!this.signaling) return
       if (outgoing?.type === SignalType.ConnectResponse) {
         try {
-          const attribute = buildIdentityAttribute(this.identity, outgoing.data, {
+          outgoing.data = applyAnswerIdentity(this.identity, outgoing.data, {
             domain: this.options.identityDomain ?? this.options.domain ?? 'nethernet-server',
             issuer: this.options.issuer
           })
-          outgoing.data = withIdentity(outgoing.data, attribute)
         } catch (error) {
           debug('identity assertion failed: %s', error.message)
         }
@@ -241,10 +273,10 @@ class XboxSignalingTransport {
       switch (signal.type) {
         case SignalType.ConnectRequest:
           if (!(await this.#verifyOffer(signal.data))) {
-            respond(new (require('nethernet').SignalStructure)(SignalType.ConnectError, signal.connectionId, '37', signal.networkId))
+            respond(new SignalStructure(SignalType.ConnectError, signal.connectionId, '37', signal.networkId))
             return
           }
-          await transport.handleOffer(signal, respond, signallingCredentials(this.signaling))
+          await transport.handleOffer(signal, respond, credentialList(this.signaling))
           break
         case SignalType.CandidateAdd:
           await transport.handleCandidate(signal, respond)
@@ -259,13 +291,7 @@ class XboxSignalingTransport {
   }
 
   async #verifyOffer (sdp) {
-    const policy = this.options.verifyOfferIdentity
-    if (!policy) return true
-    if (typeof policy === 'function') {
-      const result = await policy(sdp)
-      return result !== false
-    }
-    const result = await validateOfferIdentity(sdp, typeof policy === 'object' ? policy : {})
+    const result = await verifyOfferPolicy(sdp, this.options.verifyOfferIdentity)
     if (!result.ok) debug('client offer identity rejected: %s', result.reason)
     return result.ok
   }
@@ -273,42 +299,44 @@ class XboxSignalingTransport {
   #onMemberJoin (member) {
     const xuid = member?.constants?.system?.xuid
     if (!xuid) return
+    const key = String(xuid)
+    if (key === String(this.profile?.xuid)) return
     const nonce = randomBytes(8).toString('hex')
-    this.nonces.set(String(xuid), nonce)
-    debug('member joined xuid=%s; issued nonce', xuid)
+    this.nonces.set(key, nonce)
+    debug('member joined xuid=%s; issuing nonce', xuid)
     this.#updateProperties(properties => {
       properties.custom ??= {}
-      properties.custom.nonces = { ...(properties.custom.nonces || {}), [String(xuid)]: nonce }
-    }, { refreshCount: true })
+      const count = this.#memberCount()
+      properties.custom.MemberCount = count
+      properties.custom.nonces = { ...(properties.custom.nonces || {}), [key]: nonce }
+    }).then(() => debug('nonce published for xuid=%s', xuid))
   }
 
   #onMemberLeave (member) {
     const xuid = member?.constants?.system?.xuid
     if (!xuid) return
-    this.nonces.delete(String(xuid))
+    const key = String(xuid)
+    this.nonces.delete(key)
     debug('member left xuid=%s', xuid)
     this.#updateProperties(properties => {
-      if (properties.custom?.nonces) {
+      properties.custom ??= {}
+      properties.custom.MemberCount = this.#memberCount()
+      if (properties.custom.nonces) {
         const nonces = { ...properties.custom.nonces }
-        delete nonces[String(xuid)]
+        delete nonces[key]
         properties.custom.nonces = nonces
       }
-    }, { refreshCount: true })
+    })
   }
 
-  #updateProperties (mutator, { refreshCount = false } = {}) {
+  #updateProperties (mutator) {
     if (this.closed || !this.session) return this.sync
     this.sync = this.sync.then(async () => {
       if (this.closed || !this.session) return
-      const current = this.session.current || { properties: {} }
-      const properties = JSON.parse(JSON.stringify(this.properties ?? current.properties ?? {}))
+      const properties = JSON.parse(JSON.stringify(this.properties ?? this.session.current?.properties ?? {}))
       properties.custom ??= {}
       properties.system ??= {}
       mutator(properties)
-      if (refreshCount) {
-        const count = 1 + Number(this.server?.clientCount ?? 0)
-        properties.custom.MemberCount = count
-      }
       await this.session.updateProperties(properties)
       this.properties = properties
     }).catch(error => {
@@ -328,15 +356,24 @@ class XboxSignalingTransport {
 
   /** Change room visibility at runtime. */
   async setJoinability (value) {
-    const next = normalizeJoinability(value, this.world?.joinability ?? 'friends_of_friends')
-    const config = JOINABILITY[next]
-    this.world.joinability = next
+    const config = joinabilityConfig(value)
+    if (!this.world) this.world = {}
+    this.world.joinability = config.key
     await this.#updateProperties(properties => {
-      properties.system = { ...(properties.system || {}), joinRestriction: config.joinRestriction, readRestriction: config.readRestriction, closed: false }
-      properties.custom = { ...(properties.custom || {}), Joinability: config.joinability, BroadcastSetting: config.broadcastSetting }
+      properties.system = {
+        ...(properties.system || {}),
+        joinRestriction: config.joinRestriction,
+        readRestriction: config.readRestriction,
+        closed: false
+      }
+      properties.custom = {
+        ...(properties.custom || {}),
+        Joinability: config.joinability,
+        BroadcastSetting: config.broadcastSetting
+      }
     })
     await this.session?.setActivity?.().catch(() => {})
-    return next
+    return config.key
   }
 
   async updateAdvertisement () {
@@ -353,8 +390,8 @@ class XboxSignalingTransport {
   async close () {
     if (this.closed) return
     this.closed = true
-    try { this.signaling?.destroy?.() } catch { /* ignore */ }
-    try { this.nethernet.close?.('transport closed') } catch { /* ignore */ }
+    try { await Promise.resolve(this.signaling?.destroy?.()) } catch { /* ignore */ }
+    this.closeNethernet('transport closed')
     const session = this.session
     this.session = null
     if (session) {
@@ -363,15 +400,15 @@ class XboxSignalingTransport {
   }
 }
 
-function signallingCredentials (signaling) {
+function credentialList (signaling) {
   const list = signaling?.credentials
-  if (!Array.isArray(list) || list.length === 0) return undefined
-  return list
+  return Array.isArray(list) && list.length > 0 ? list : undefined
 }
 
 module.exports = {
   XboxSignalingTransport,
   buildWorldProperties,
   normalizeJoinability,
-  JOINABILITY
+  joinabilityConfig,
+  pmidFromToken
 }

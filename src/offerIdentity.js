@@ -112,4 +112,14 @@ async function validateOfferIdentity (sdp, options = {}) {
   }
 }
 
-module.exports = { validateOfferIdentity, extractIdentityAttribute, rawToDer }
+/** Evaluate a Server's verifyOfferIdentity option (false/true/object/function). */
+async function verifyOfferPolicy (sdp, policy) {
+  if (!policy) return { ok: true, skipped: true }
+  if (typeof policy === 'function') {
+    const result = await policy(sdp)
+    return result === false ? { ok: false, reason: 'client offer rejected' } : { ok: true, result }
+  }
+  return validateOfferIdentity(sdp, typeof policy === 'object' ? policy : {})
+}
+
+module.exports = { validateOfferIdentity, verifyOfferPolicy, extractIdentityAttribute, rawToDer }

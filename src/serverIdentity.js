@@ -141,4 +141,9 @@ function withIdentity (sdp, attributeValue) {
   return lines.join('\r\n')
 }
 
-module.exports = { loadIdentity, buildIdentityAttribute, withIdentity, canonicalFingerprints, signDetached, derToRaw }
+/** Build and insert the answer identity assertion in one step. */
+function applyAnswerIdentity (identity, answerSdp, options = {}) {
+  return withIdentity(answerSdp, buildIdentityAttribute(identity, answerSdp, options))
+}
+
+module.exports = { loadIdentity, buildIdentityAttribute, withIdentity, applyAnswerIdentity, canonicalFingerprints, signDetached, derToRaw }
