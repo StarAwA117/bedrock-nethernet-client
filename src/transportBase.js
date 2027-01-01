@@ -2,6 +2,7 @@
 // Shared NetherNet transport core for HTTP-signalling (IP:port) and Xbox Live room servers.
 
 const { Server } = require('nethernet')
+const debug = require('debug')('nethernet-client:transport')
 
 /**
  * Give a nethernet connection the `sendReliable` method bedrock-protocol's Server calls.
@@ -16,6 +17,7 @@ function attachSendReliable (connection) {
       failures = 0
     } catch (error) {
       failures++
+      debug('send failure %d (%dB): %s', failures, buffer?.length ?? 0, error?.message ?? String(error))
       if (failures >= 3) {
         try { connection.close?.('send failed') } catch { /* already closed */ }
       }
@@ -56,6 +58,7 @@ class NethernetTransportBase {
       this.onOpenConnection(connection)
     })
     this.nethernet.on('closeConnection', (address, reason) => {
+      debug('nethernet connection closed: %s (%s)', String(address), reason ?? 'no reason')
       if (!this.closed) this.onCloseConnection({ address }, reason)
     })
     this.nethernet.on('encapsulated', (data, address) => this.onEncapsulated(data, address))
