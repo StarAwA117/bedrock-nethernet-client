@@ -1,7 +1,7 @@
 {
-  "name": "bedrock-nethernet-client",
-  "version": "0.8.4",
-  "description": "Minecraft Bedrock NetherNet client and relay: join Xbox Live rooms and forward a game's traffic into them",
+  "name": "nethernet-bedrock-protocol",
+  "version": "0.9.0-beta.0",
+  "description": "Minecraft Bedrock NetherNet client, server and relay built on bedrock-protocol",
   "author": "StarAwA117 <starawa10001@outlook.com> (https://starawa117.github.io)",
   "license": "GPL-3.0-only",
   "homepage": "https://starawa117.github.io",
@@ -12,6 +12,7 @@
     "minecraft-bedrock",
     "nethernet",
     "xbox-live",
+    "server",
     "relay",
     "proxy"
   ],
@@ -41,10 +42,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/StarAwA117/bedrock-nethernet-client.git"
+    "url": "git+https://github.com/StarAwA117/nethernet-bedrock-protocol.git"
   },
   "bugs": {
-    "url": "https://github.com/StarAwA117/bedrock-nethernet-client/issues"
+    "url": "https://github.com/StarAwA117/nethernet-bedrock-protocol/issues"
   },
   "publishConfig": {
     "access": "public"

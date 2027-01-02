@@ -1,75 +1,85 @@
-# bedrock-nethernet-client
+# nethernet-bedrock-protocol
 
-[![test](https://github.com/StarAwA117/bedrock-nethernet-client/actions/workflows/test.yml/badge.svg)](https://github.com/StarAwA117/bedrock-nethernet-client/actions/workflows/test.yml)
-[![npm](https://img.shields.io/npm/v/bedrock-nethernet-client.svg)](https://www.npmjs.com/package/bedrock-nethernet-client)
-[![license](https://img.shields.io/npm/l/bedrock-nethernet-client.svg)](LICENSE)
+[![test](https://github.com/StarAwA117/nethernet-bedrock-protocol/actions/workflows/test.yml/badge.svg)](https://github.com/StarAwA117/nethernet-bedrock-protocol/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/nethernet-bedrock-protocol.svg)](https://www.npmjs.com/package/nethernet-bedrock-protocol)
+[![license](https://img.shields.io/npm/l/nethernet-bedrock-protocol.svg)](LICENSE)
 
-Minecraft Bedrock NetherNet client and relay, built on [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol).
+Minecraft Bedrock NetherNet client, server and relay, built on [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol).
 
-Since 1.26.60 a Bedrock client reaches an "external server" over **NetherNet**: Xbox Live session
-signalling, WebRTC, no RakNet. This package makes that path usable from Node: join a room as a
-client, or serve as a NetherNet server and forward a real game's traffic into a room.
+Since 1.26.60 a Bedrock client reaches an external server over **NetherNet**: Xbox Live
+signalling, WebRTC and no RakNet. This package makes that path usable from Node.
 
-```js
-const { createClient } = require('bedrock-nethernet-client')
+## Features
 
-const client = createClient({ hostName: 'Steve' })
-client.on('join', () => console.log('joined'))
-```
-
-```js
-const { Relay } = require('bedrock-nethernet-client')
-
-const relay = new Relay({
-  host: '0.0.0.0', port: 19132,              // the game connects here (TCP, HTTP signalling)
-  destination: { hostName: 'Steve' }          // the room it is forwarded into
-})
-relay.listen()
-```
+- **Client** — join an Xbox Live room with activity-handle discovery, session nonce and PmsgId addressing
+- **Server** — `createServer()` / `Server` over HTTP signalling (`IP:port`, optional LAN UDP discovery)
+  or Xbox Live rooms (`invite_only`, `friends_only`, `friends_of_friends`)
+- **Relay** — forward a real game's RakNet traffic into a NetherNet room, rewriting packets in both directions
+- Same entry points and option style as `bedrock-protocol`; protocol-level server (like upstream) leaves
+  world generation to the caller
+- Online-only Xbox authentication; Realms and `offline: true` are unsupported
 
 ## Install
 
 ```bash
-npm install bedrock-nethernet-client          # npm 12+: add --allow-git=all
+npm install nethernet-bedrock-protocol          # npm 12+: add --allow-git=all
 ```
 
-Node 20+. Authentication is online-only; `offline: true` is rejected and Realms are unsupported.
+Node.js 20 or newer.
 
-## What you get
+## Usage
 
-- **`createClient(options)`** — a Bedrock client that joins an Xbox Live room. Activity-handle
-  discovery, the session nonce and the PmsgId addressing are handled for you. Same options as
-  bedrock-protocol, plus the hooks to change anything: no added policy.
-- **`Relay`** — bedrock-protocol's relay with a room-capable upstream. `clientbound` and
-  `serverbound` hooks can read and rewrite packets in both directions; untouched packets are
-  forwarded as their original bytes.
-- **`Server` / `createServer`** — bedrock-protocol's server API on NetherNet: traditional
-  IP:port over HTTP signalling, optional LAN UDP discovery, or Xbox Live room hosting with
-  invite-only / friends-only / friends-of-friends visibility.
-- **`Client`** — the underlying class, if you want to drive it yourself.
+### Client
+
+```js
+const { createClient } = require('nethernet-bedrock-protocol')
+
+const client = createClient({ hostName: 'Steve', credentials: 'credentials.json' })
+client.on('join', () => console.log('joined'))
+client.on('text', packet => console.log(packet.message))
+```
+
+### Server
+
+```js
+const { createServer } = require('nethernet-bedrock-protocol')
+
+const server = createServer({
+  host: '0.0.0.0',
+  port: 19132,
+  version: '1.26.70',
+  motd: { motd: 'My Server', levelName: 'My World' }
+})
+
+server.on('connect', player => {
+  player.on('join', () => { /* send resource packs/start_game/... */ })
+  player.on('spawn', () => console.log('spawned'))
+})
+```
+
+Xbox Live room hosting uses `nethernet: { signalling: 'services' }` and `credentials`.
+
+### Relay
+
+```js
+const { Relay } = require('nethernet-bedrock-protocol')
+
+const relay = new Relay({
+  host: '0.0.0.0', port: 19132,
+  destination: { hostName: 'Steve' }
+})
+relay.listen()
+```
 
 ## Documentation
 
-| Document | Contents |
-| --- | --- |
-| [wiki/Getting-started.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Getting-started.md) | install, credentials, first join, first relay |
-| [wiki/Client.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Client.md) | every `createClient` option, events, sending packets |
-| [wiki/Relay.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Relay.md) | relay topology, packet routing rules, rewriting traffic |
-| [wiki/Server.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Server.md) | HTTP signalling server, optional LAN discovery, Xbox Live room hosting |
-| [wiki/Protocol.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Protocol.md) | how NetherNet works: signalling, identity, nonce, ICE |
-| [wiki/Troubleshooting.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Troubleshooting.md) | what each failure looks like and what causes it |
-| [wiki/Using-as-a-dependency.md](https://github.com/StarAwA117/bedrock-nethernet-client/blob/main/wiki/Using-as-a-dependency.md) | consuming the repository directly, `npm link`, layout |
-
-## Examples
-
-```bash
-node examples/client.js        # join a room, print what the server sends
-node examples/relay.js         # listen on 19132 and forward into a room
-node examples/server-http.js   # traditional server over HTTP signalling (IP:port)
-node examples/server-xbox.js   # host an Xbox Live room
-```
-
-Both read their room from the top of the file; change it to a room you can join.
+- [Getting started](wiki/Getting-started.md)
+- [Client](wiki/Client.md)
+- [Server](wiki/Server.md)
+- [Relay](wiki/Relay.md)
+- [Protocol](wiki/Protocol.md)
+- [Troubleshooting](wiki/Troubleshooting.md)
+- [Using as a dependency](wiki/Using-as-a-dependency.md)
 
 ## Testing
 
@@ -77,23 +87,12 @@ Both read their room from the top of the file; change it to a room you can join.
 npm test
 ```
 
+## Debugging
+
+```bash
+DEBUG='nethernet-client:*' node examples/client.js
+```
+
 ## Licence
 
-GNU General Public License v3.0 — see [LICENSE](LICENSE).
-
-Copyright (C) 2026 StarAwA117
-
-    This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU General Public License as published by
-    the Free Software Foundation, either version 3 of the License, or
-    (at your option) any later version.
-
-    This program is distributed in the hope that it will be useful,
-    but WITHOUT ANY WARRANTY; without even the implied warranty of
-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-    GNU General Public License for more details.
-
-Everything in this repository — `index.js`, `src/`, `wiki/`, `examples/`, `test/` and `tools/` —
-is covered by that licence. It depends on [bedrock-protocol](https://github.com/PrismarineJS/bedrock-protocol)
-and `nethernet`, both MIT; MIT code may be used in a GPL-3.0 work, so the combined program is
-distributed under the GPL as a whole.
+GNU General Public License v3.0-only — see [LICENSE](LICENSE).

@@ -41,7 +41,7 @@ use case wants instead of the defaults — no spawn, no pack download, no server
 in the use case, and every hook needed for it is already a plain event:
 
 ```js
-const { createClient } = require('bedrock-nethernet-client')
+const { createClient } = require('nethernet-bedrock-protocol')
 const client = createClient({ hostName: 'Steve' })
 
 // no spawn: drop the two packets that put a client into the world

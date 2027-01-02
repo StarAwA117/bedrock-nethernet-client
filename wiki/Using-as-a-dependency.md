@@ -6,9 +6,9 @@ step and no `packages/` indirection to explain. That makes both of these work wi
 ## 1. A consumer that pins a commit
 
 ```bash
-npm install github:StarAwA117/bedrock-nethernet-client
+npm install github:StarAwA117/nethernet-bedrock-protocol
 # or a specific commit
-npm install github:StarAwA117/bedrock-nethernet-client#<sha>
+npm install github:StarAwA117/nethernet-bedrock-protocol#<sha>
 ```
 
 `npm` clones the repository, reads `package.json`, installs the dependencies and links the result
@@ -22,7 +22,7 @@ into `node_modules`. Nothing is published, and `files` keeps the tarball small (
 npm link
 
 # in the project that uses it
-npm link bedrock-nethernet-client
+npm link nethernet-bedrock-protocol
 ```
 
 `npm link` puts a symlink in `node_modules` that points at the working tree, so edits are picked up
@@ -30,13 +30,13 @@ on the next `require`. Alternatively, install the path directly — npm treats a
 symlink when it is referenced by path:
 
 ```bash
-npm install ../bedrock-nethernet-client
+npm install ../nethernet-bedrock-protocol
 ```
 
 Check it:
 
 ```bash
-ls -l node_modules/bedrock-nethernet-client   # -> symlink, not a copy
+ls -l node_modules/nethernet-bedrock-protocol   # -> symlink, not a copy
 ```
 
 ## 3. Keeping a checkout as the only source
@@ -56,10 +56,10 @@ project/
   nethernet/              the checkout
   script/                 your scripts
   node_modules/           shared dependencies
-  node_modules/bedrock-nethernet-client -> ../nethernet   (npm link, or `ln -s`)
+  node_modules/nethernet-bedrock-protocol -> ../nethernet   (npm link, or `ln -s`)
 ```
 
-Scripts in `script/` then `require('bedrock-nethernet-client')` like any installed package, and
+Scripts in `script/` then `require('nethernet-bedrock-protocol')` like any installed package, and
 every edit in `nethernet/` takes effect immediately.
 
 ## Why not a monorepo

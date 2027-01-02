@@ -5,7 +5,7 @@ modes. Login, encryption, serializers and `ServerPlayer` events are upstream bed
 this package only replaces the transport.
 
 ```js
-const { createServer } = require('bedrock-nethernet-client')
+const { createServer } = require('nethernet-bedrock-protocol')
 
 const server = createServer({
   version: '1.26.70',

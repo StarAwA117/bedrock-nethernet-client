@@ -9,7 +9,7 @@
 ## Install
 
 ```bash
-npm install bedrock-nethernet-client
+npm install nethernet-bedrock-protocol
 ```
 
 ### If npm refuses the git dependency
@@ -25,7 +25,7 @@ npm error Fetching packages of type "git" have been disabled
 Allow them for this install (or once, with `npm config set allow-git all`):
 
 ```bash
-npm install bedrock-nethernet-client --allow-git=all
+npm install nethernet-bedrock-protocol --allow-git=all
 ```
 
 No other dependency uses a git URL.
@@ -37,7 +37,7 @@ run prints a device code and a URL; after signing in, the tokens are cached in t
 `credentials`, and later runs skip the prompt.
 
 ```js
-const { createClient } = require('bedrock-nethernet-client')
+const { createClient } = require('nethernet-bedrock-protocol')
 
 const client = createClient({
   hostName: 'Steve',              // the gamertag hosting the room
@@ -68,7 +68,7 @@ identifiers change when the host restarts the world.
 ## Serve as a server
 
 ```js
-const { Relay } = require('bedrock-nethernet-client')
+const { Relay } = require('nethernet-bedrock-protocol')
 
 const relay = new Relay({
   host: '0.0.0.0',
