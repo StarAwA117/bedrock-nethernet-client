@@ -452,6 +452,11 @@ function attachMinimalWorld (server, options = {}) {
         if (player._closed) return
         sendAirSubChunks(centerX, centerZ, radius)
         publish()
+        // Official servers send play_status{player_spawn} only after the initial chunk batch.
+        // Without it the client stays on the loading screen and never sends
+        // serverbound_loading_screen{2} / set_local_player_as_initialized.
+        send('set_health', { health: 20 })
+        send('play_status', { status: 'player_spawn' })
       }, 400).unref?.()
       state.chunksSent = true
     }

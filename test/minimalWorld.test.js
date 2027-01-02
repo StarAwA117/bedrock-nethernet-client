@@ -103,6 +103,9 @@ describe('minimal world bootstrap', () => {
     const jigsaw = packets.find(entry => entry[0] === 'jigsaw_structure_data')[1]
     assert.deepStrictEqual(Object.keys(jigsaw.structure_data.value).sort(), ['jigsaws', 'processors', 'structure_sets', 'template_pools'])
     assert.ok(names.includes('subchunk'))
+    assert.ok(packets.some(entry => entry[0] === 'play_status' && entry[1].status === 'player_spawn'),
+      'player_spawn must be sent after the initial chunks')
+    assert.ok(names.lastIndexOf('play_status') > names.lastIndexOf('subchunk'))
     assert.ok(packets.some(entry => entry[0] === 'chunk_radius_update' && entry[1].chunk_radius === 1),
       'server echoes chunk_radius_update after request_chunk_radius')
 
