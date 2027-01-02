@@ -1,5 +1,5 @@
 'use strict'
-// Small pure helpers shared by Server, autoWorld and Xbox world properties.
+// Small pure helpers shared by Server, transports and Xbox world properties.
 
 const GAMEMODE_IDS = Object.freeze({
   survival: 0,

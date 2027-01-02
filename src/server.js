@@ -16,7 +16,6 @@ const { getRandomUint64 } = require('bedrock-protocol/src/datatypes/util')
 const { HttpSignalingTransport } = require('./httpTransport')
 const { XboxSignalingTransport } = require('./xboxTransport')
 const { NethernetServerAdvertisement } = require('bedrock-protocol/src/nethernet/advertisement')
-const { attachAutoWorld } = require('./autoWorld')
 const { createLoginVerifier } = require('bedrock-protocol/src/auth/loginVerifier')
 const { verifyOidcToken } = require('./oidcRobust')
 const { normalizeGamemode, gamemodeId, difficultyId, normalizePermissionLevel } = require('./serverOptions')
@@ -71,12 +70,7 @@ class NetherNetServer extends UpstreamServer {
     if (Object.prototype.hasOwnProperty.call(this.options, 'conLog')) {
       this.conLog = this.options.conLog ?? (() => {})
     }
-    // Auto mode: let a vanilla client enter the minimal world automatically (default on).
-    // Set `auto: false` to disable all automatic world packets and drive login yourself.
-    const auto = this.options.auto ?? true
-    if (auto !== false) attachAutoWorld(this, typeof auto === 'object' ? auto : {})
-
-    // Normalized vanilla-style options shared with the transports and autoWorld.
+    // Normalized vanilla-style options shared with the transports and Xbox world properties.
     this.options.gamemode = normalizeGamemode(this.options.gamemode)
     this.options.difficulty = difficultyId(this.options.difficulty)
     this.options.permissionLevel = normalizePermissionLevel(this.options.permissionLevel)

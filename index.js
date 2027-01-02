@@ -22,7 +22,6 @@ const { createClient } = require('./src/createClient')
 const { NetherNetRelay: Relay } = require('./src/relay')
 const { NetherNetServer: Server } = require('./src/server')
 const { createServer } = require('./src/createServer')
-const { attachAutoWorld } = require('./src/autoWorld')
 
 module.exports = {
   // Entry points — same shape as bedrock-protocol
@@ -30,6 +29,5 @@ module.exports = {
   createClient,
   Relay,
   Server,
-  createServer,
-  attachAutoWorld
+  createServer
 }

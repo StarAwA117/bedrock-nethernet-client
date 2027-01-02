@@ -16,8 +16,6 @@ const server = createServer({
   motd: { motd: 'NetherNet Server', levelName: 'My World' },
   maxPlayers: 8,
   gamemode: 'survival',
-  // auto: true is the default: answers resource packs and runs the vanilla join/world flow.
-  // Set auto: false to handle login/world packets yourself.
   // nethernet: { lan: true }  // optional: also advertise on UDP 7551 for LAN discovery
 })
 

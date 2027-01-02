@@ -3,7 +3,6 @@ const { test, describe } = require('node:test')
 const assert = require('node:assert')
 const { NetherNetServer } = require('../src/server')
 const { normalizeGamemode, gamemodeId, difficultyId, normalizePermissionLevel } = require('../src/serverOptions')
-const { buildStartGame } = require('../src/autoWorld')
 const { buildWorldProperties, normalizeJoinability, pmidFromToken } = require('../src/xboxTransport')
 
 describe('server option helpers', () => {
@@ -65,29 +64,7 @@ describe('Server vanilla-style options', () => {
   })
 })
 
-describe('vanilla start_game and world properties options', () => {
-  test('buildStartGame honours difficulty, hardcore, seed, commands and permissions', () => {
-    const packet = buildStartGame({
-      version: '1.26.70', worldName: 'World', gamemode: 'adventure',
-      difficulty: 'hard', hardcore: true, seed: '12345',
-      spawnPosition: { x: 10, y: 70, z: 20 },
-      enableCommands: false, achievementsDisabled: false, broadcastToLan: true,
-      levelId: 'custom-level', permissionLevel: 'operator', serverChunkTickRange: 8
-    })
-    assert.strictEqual(packet.player_gamemode, 'adventure')
-    assert.strictEqual(packet.world_gamemode, 'adventure')
-    assert.strictEqual(packet.difficulty, 3)
-    assert.strictEqual(packet.hardcore, true)
-    assert.strictEqual(packet.seed, 12345n)
-    assert.deepStrictEqual(packet.spawn_position, { x: 10, y: 70, z: 20 })
-    assert.strictEqual(packet.enable_commands, false)
-    assert.strictEqual(packet.achievements_disabled, false)
-    assert.strictEqual(packet.broadcast_to_lan, true)
-    assert.strictEqual(packet.level_id, 'custom-level')
-    assert.strictEqual(packet.permission_level, 'operator')
-    assert.strictEqual(packet.server_chunk_tick_range, 8)
-  })
-
+describe('Xbox world properties options', () => {
   test('buildWorldProperties layers optional vanilla fields over upstream defaults', () => {
     const props = buildWorldProperties({
       hostName: 'Room', worldName: 'World', version: '1.26.70', protocol: 2259,

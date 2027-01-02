@@ -39,14 +39,8 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `hostName` / `worldName` | — | aliases for room/world display names |
 | `maxPlayers` | `3` | maximum connected players |
 | `gamemode` | `survival` | `survival` / `creative` / `adventure` / `spectator` (or numeric id) |
-| `difficulty` | `normal` | `peaceful` / `easy` / `normal` / `hard` (or 0–3) |
-| `hardcore` | `false` | hardcore flag for advertisement/start_game/Xbox world |
-| `seed` | `0` | world seed sent by auto mode |
-| `spawnPosition` | `{x:0,y:64,z:0}` | initial spawn point |
-| `enableCommands` | `true` | allow commands in minimal world |
-| `achievementsDisabled` | `true` | achievements flag in minimal world |
-| `broadcastToLan` | `false` | LAN broadcast flag in start_game |
-| `levelId` | world name | level id for minimal world / Xbox custom properties |
+| `hardcore` | `false` | hardcore flag for advertisement/Xbox world |
+| `levelId` | world name | level id for Xbox custom properties |
 | `permissionLevel` | `member` | `visitor` / `member` / `operator` / `custom` |
 | `worldType` | `Survival` | Xbox MPSD `worldType` string |
 | `editorWorld` / `isEditorWorld` | `false` | editor world flag |
@@ -54,8 +48,6 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `crossPlayDisabled` | `false` | Xbox cross-play disabled flag |
 | `lanGame` | `true` | Xbox LAN game flag |
 | `titleId` / `transportLayer` | `0` / `2` | Xbox custom metadata overrides |
-| `chunkRadius` | `4` | chunk radius packet sent by minimal world |
-| `serverChunkTickRange` | `4` | start_game tick range |
 | `conLog` | upstream debug | optional logger for Server connection events |
 | `nethernet.networkId` | random u64 | NetherNetId of the server |
 | `nethernet.webrtcBackend` | `wrtc` | `wrtc`, `werift` or `auto` |
@@ -65,11 +57,12 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `nethernet.identityDomain` | `nethernet-server` | `idp.domain` in the SDP answer |
 | `nethernet.verifyOfferIdentity` | `false` | validate the client's `a=identity` assertion (`true`, object policy or custom function) |
 | `nethernet.lan` | `false` | also answer UDP 7551 LAN discovery requests |
-| `auto` | `true` | automatic join/world flow (resource packs, start_game, registry, chunks, spawn). `false` disables all automatic world packets so the caller drives login/world. Also accepts an object overriding `gamemode`, `difficulty`, `hardcore`, `seed`, `spawnPosition`, `enableCommands`, `achievementsDisabled`, `broadcastToLan`, `levelId`, `permissionLevel`, `chunkRadius`, `serverChunkTickRange` |
 
 Keep `nethernet-identity.pem` stable: over plaintext HTTP the game pins the public key (TOFU), so
-changing it prompts every player again. `auto: true` is only a login/world bootstrap for
-custom servers; a world provider or [Relay](Relay.md) should replace it for real gameplay. Auto mode data is a 1.26.70 (protocol 2259) snapshot; matching protocol-2259 clients (including 1.26.71 rooms) worked, but future protocol changes need a refreshed snapshot.
+changing it prompts every player again.
+
+Like bedrock-protocol, Server is protocol-level: it handles login/auth/events/packets, but the caller
+provides the world/bootstrap packet sequence (resource packs, start_game, registries, chunks).
 
 ## Xbox Live room (`nethernet.signalling: 'services'`)
 
