@@ -5,13 +5,13 @@ const { EventEmitter } = require('node:events')
 const { createSerializer } = require('bedrock-protocol/src/transforms/serializer')
 const { NetherNetServer } = require('../src/server')
 const {
-  attachMinimalWorld,
+  attachAutoWorld,
   buildStartGame,
   jigsawStructureData,
   voxelShapes,
   resourcePacksInfo,
   resourcePackStack
-} = require('../src/minimalWorld')
+} = require('../src/autoWorld')
 
 describe('minimal world bootstrap', () => {
   test('resource pack packets and start_game serialize for 1.26.60 and 1.26.70', () => {
@@ -29,12 +29,12 @@ describe('minimal world bootstrap', () => {
     }
   })
 
-  test('attachMinimalWorld sends info -> stack -> start_game on a player join', async () => {
+  test('attachAutoWorld sends info -> stack -> start_game on a player join', async () => {
     const server = new EventEmitter()
     server.options = { version: '1.26.70', protocolVersion: 2259, gamemode: 'survival' }
     server.advertisement = { levelName: 'Test World', gamemodeId: 0 }
-    attachMinimalWorld(server, { chunkRadius: 1 })
-    attachMinimalWorld(server, { chunkRadius: 1 }) // idempotent
+    attachAutoWorld(server, { chunkRadius: 1 })
+    attachAutoWorld(server, { chunkRadius: 1 }) // idempotent
 
     const player = new EventEmitter()
     player.profile = { xuid: '42' }
@@ -65,13 +65,18 @@ describe('minimal world bootstrap', () => {
     assert.ok(after.includes('subchunk'))
   })
 
-  test('Server minimalWorld option attaches automatically', () => {
-    const server = new NetherNetServer({
+  test('Server auto option attaches by default and can be disabled', () => {
+    const automatic = new NetherNetServer({
       host: '127.0.0.1', port: 0, version: '1.26.70',
-      minimalWorld: true,
       nethernet: { identityFile: false }
     })
-    assert.strictEqual(server.__minimalWorldAttached, true)
+    assert.strictEqual(automatic.__autoWorldAttached, true)
+    const disabled = new NetherNetServer({
+      host: '127.0.0.1', port: 0, version: '1.26.70',
+      auto: false,
+      nethernet: { identityFile: false }
+    })
+    assert.notStrictEqual(disabled.__autoWorldAttached, true)
   })
 
 
@@ -79,7 +84,7 @@ describe('minimal world bootstrap', () => {
     const server = new EventEmitter()
     server.options = { version: '1.26.70', protocolVersion: 2259, gamemode: 'survival', permissionLevel: 'member' }
     server.advertisement = { levelName: 'World', gamemodeId: 0 }
-    attachMinimalWorld(server, { chunkRadius: 1 })
+    attachAutoWorld(server, { chunkRadius: 1 })
     const player = new EventEmitter()
     player.profile = { name: 'Tester', uuid: '11111111-2222-3333-4444-555555555555', xuid: '42' }
     const packets = []

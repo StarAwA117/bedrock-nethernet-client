@@ -41,7 +41,7 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `gamemode` | `survival` | `survival` / `creative` / `adventure` / `spectator` (or numeric id) |
 | `difficulty` | `normal` | `peaceful` / `easy` / `normal` / `hard` (or 0–3) |
 | `hardcore` | `false` | hardcore flag for advertisement/start_game/Xbox world |
-| `seed` | `0` | world seed sent by `minimalWorld` |
+| `seed` | `0` | world seed sent by auto mode |
 | `spawnPosition` | `{x:0,y:64,z:0}` | initial spawn point |
 | `enableCommands` | `true` | allow commands in minimal world |
 | `achievementsDisabled` | `true` | achievements flag in minimal world |
@@ -65,11 +65,11 @@ POST /v1/join/{clientNetworkId}    -> SDP offer -> SDP answer (with a=identity)
 | `nethernet.identityDomain` | `nethernet-server` | `idp.domain` in the SDP answer |
 | `nethernet.verifyOfferIdentity` | `false` | validate the client's `a=identity` assertion (`true`, object policy or custom function) |
 | `nethernet.lan` | `false` | also answer UDP 7551 LAN discovery requests |
-| `minimalWorld` | `false` | optional bootstrap: answer resource packs and send a mostly-empty `start_game` (void world; no chunks); accepts an object overriding `gamemode`, `difficulty`, `hardcore`, `seed`, `spawnPosition`, `enableCommands`, `achievementsDisabled`, `broadcastToLan`, `levelId`, `permissionLevel`, `chunkRadius`, `serverChunkTickRange` |
+| `auto` | `true` | automatic join/world flow (resource packs, start_game, registry, chunks, spawn). `false` disables all automatic world packets so the caller drives login/world. Also accepts an object overriding `gamemode`, `difficulty`, `hardcore`, `seed`, `spawnPosition`, `enableCommands`, `achievementsDisabled`, `broadcastToLan`, `levelId`, `permissionLevel`, `chunkRadius`, `serverChunkTickRange` |
 
 Keep `nethernet-identity.pem` stable: over plaintext HTTP the game pins the public key (TOFU), so
-changing it prompts every player again. `minimalWorld: true` is only a login/world bootstrap for
-custom servers; a world provider or [Relay](Relay.md) should replace it for real gameplay.
+changing it prompts every player again. `auto: true` is only a login/world bootstrap for
+custom servers; a world provider or [Relay](Relay.md) should replace it for real gameplay. Auto mode data is a 1.26.70 (protocol 2259) snapshot; matching protocol-2259 clients (including 1.26.71 rooms) worked, but future protocol changes need a refreshed snapshot.
 
 ## Xbox Live room (`nethernet.signalling: 'services'`)
 

@@ -3,7 +3,7 @@ const { test, describe } = require('node:test')
 const assert = require('node:assert')
 const { NetherNetServer } = require('../src/server')
 const { normalizeGamemode, gamemodeId, difficultyId, normalizePermissionLevel } = require('../src/serverOptions')
-const { buildStartGame } = require('../src/minimalWorld')
+const { buildStartGame } = require('../src/autoWorld')
 const { buildWorldProperties, normalizeJoinability, pmidFromToken } = require('../src/xboxTransport')
 
 describe('server option helpers', () => {

@@ -1,5 +1,5 @@
 'use strict'
-// Optional minimal world bootstrap: answers the resource-pack exchange, then replays the
+// Auto mode: optional automatic world bootstrap: answers the resource-pack exchange, then replays the
 // vanilla 1.26.70 join sequence (jigsaw data, voxel shapes, start_game, item registry, biomes,
 // rules, abilities, inventory, commands, chunks) so a real client gets into a void world.
 //
@@ -304,14 +304,14 @@ function buildFurnaceOptions (type = 'furnace') {
 }
 
 /**
- * Attach a minimal automatic world flow to a Server.
+ * Attach the automatic world flow ('auto' mode) to a Server.
  *
  * @param {object} server bedrock-protocol-style Server
  * @param {{position?: {x:number,y:number,z:number}, gamemode?: string, permissionLevel?: string, chunkRadius?: number}} [options]
  */
-function attachMinimalWorld (server, options = {}) {
-  if (!server || server.__minimalWorldAttached) return server
-  server.__minimalWorldAttached = true
+function attachAutoWorld (server, options = {}) {
+  if (!server || server.__autoWorldAttached) return server
+  server.__autoWorldAttached = true
   let nextId = 1n
 
   server.on('connect', player => {
@@ -362,7 +362,7 @@ function attachMinimalWorld (server, options = {}) {
         position: options.position ?? { x: spawnPos.x + 0.5, y: spawnPos.y + 1.62, z: spawnPos.z + 0.5 }
       }))
 
-      send('item_registry', buildItemRegistry())
+      send('item_registry', buildItemRegistry(serverOptions.version))
       send('set_spawn_position', buildSpawnPosition(data, spawnPos))
       send('sync_world_clocks', cloneData(data.packets.sync_world_clocks))
       send('set_difficulty', { difficulty: difficultyId(options.difficulty ?? serverOptions.difficulty) })
@@ -509,7 +509,7 @@ function attachMinimalWorld (server, options = {}) {
 }
 
 module.exports = {
-  attachMinimalWorld,
+  attachAutoWorld,
   buildStartGame,
   jigsawStructureData,
   voxelShapes,
